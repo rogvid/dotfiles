@@ -1,6 +1,6 @@
 ---
 name: add-agent-account
-description: Add or remove another subscription for claude, codex or pi next to Rogvi's personal one - a work account, a client's, a second plan. Use when asked to add a work account, set up another claude/codex/pi login, give a harness a second config dir, run the orchestrator on another account, or remove such an account.
+description: Add or remove another subscription for claude, codex or pi next to Rogvi's personal one - a work account, a client's, a second plan. Use when asked to add a work account, set up another claude/codex/pi login, give a harness a second config dir, run Hugin (formerly the orchestrator) on another account, or remove such an account.
 ---
 
 # Adding an agent account
@@ -18,7 +18,7 @@ Ask Rogvi, unless the request already says:
 
 - The account's NAME: short and lowercase. It becomes the dir suffix, the alias (`claude-NAME`) and the name `agent-sidebar-tmux accounts` lists.
 - Which harnesses get it.
-- Whether the orchestrator should run on it. The default is no: it stays on the personal account.
+- Whether Hugin should run on it. The default is no: it stays on the personal account.
 
 ## What only Rogvi can do
 

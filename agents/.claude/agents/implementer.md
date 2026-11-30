@@ -39,7 +39,6 @@ The characteristic failure of unattended work is hours of coherent, confident ou
 
 ## Method
 
-Use the `tdd` skill unless told otherwise.
 Confirm the seam before writing a test at it.
 
 Make the smallest change that satisfies the brief.
@@ -86,5 +85,5 @@ Leave a field empty rather than filling it with prose.
 - **EVIDENCE** - command output or `path:line`. Never your own description of what happened.
 - **FILES** - paths touched
 
-Keep it to 10 lines.
-Anything longer goes in a file - return the path.
+Report only what the orchestrator must act on.
+Long output goes in a file - return the path.

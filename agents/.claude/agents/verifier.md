@@ -55,8 +55,8 @@ Leave a field empty rather than filling it with prose.
 - **TEST-AUDIT** - anything from the list above, or `clean`
 - **EVIDENCE** - the actual command output. Never your own description of it.
 
-Keep it to 10 lines.
-Longer findings go in a file - return the path.
+Quote the output that proves the verdict.
+The full log goes in a file - return the path.
 
 `COUNT` is the ratchet the orchestrator uses to detect a loop going nowhere.
 Report it every run, even on a PASS.

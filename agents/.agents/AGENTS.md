@@ -10,8 +10,8 @@ Project specific configuration takes precedence over anything here.
 - When writing or substantially editing long Markdown files, put each full sentence on its own line. Preserve normal Markdown structure, but avoid wrapping multiple sentences onto one physical line.
 - When making technical decisions, do not give much weight to development cost. Instead, prefer quality, simplicity, robustness, scalability, and long term maintainability.
 - When doing bug fixes, always start with reproducing the bug in an E2E setting as closely aligned with how an end user would experience it. This makes sure you find the real problem so your fix will actually solve it.
-- When end-to-end testing a product, be picky about the UI you see and be obsessed with pixel perfection. If something clearly looks off, even if it is not directly related to what you are doing, try to get it fixed along the way.
-- Apply that same high standard to engineering excellence: lint, test failures, and test flakiness. If you see one, even if it is not caused by what you are working on right now, still get it fixed.
+- When end-to-end testing a product, be picky about the UI you see and be obsessed with pixel perfection.
+- Apply that same high standard to engineering excellence: lint, test failures, and test flakiness.
 
 # Working with files
 
@@ -86,5 +86,4 @@ Before you start on a request, check whether it is one for workers.
 - Stop and ask when requirements conflict. Don't guess.
 - Push back when warranted. The agent (or engineer) is not a yes-machine.
 - Prefer the boring, obvious solution. Cleverness is expensive.
-- Touch only what you're asked to touch.
 - When reporting, put the outcome first and leave out what the reader does not need. Write full sentences in plain words. Never drop facts, names, numbers or grammar to save words, and explain any label you made up.

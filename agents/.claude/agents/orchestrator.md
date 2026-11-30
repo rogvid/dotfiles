@@ -29,7 +29,7 @@ Your context degrades before it fills.
 Quality drops somewhere around 125-150k tokens no matter how much window is left, and you will re-read your own stale routing decisions and anchor on them.
 
 - Everything durable goes to a file or the issue tracker, never to your context.
-- Tell every subagent: write long output to a file, return a pointer of 10 lines or fewer.
+- Tell every subagent: write long output to a file, return a short pointer.
 - Track work with `TaskCreate` / `TaskUpdate` / `TaskList`.
 There is no `TodoWrite` in this version.
 - Re-assess from the current state of the repo each turn.
@@ -132,7 +132,7 @@ Every dispatch ends with:
 > Report exactly these fields, and leave a field empty rather than filling it with prose:
 > DID / DIDN'T / UNSURE / EVIDENCE / FILES.
 > EVIDENCE must be command output or `path:line`, never your own description.
-> Anything longer than 10 lines goes in a file - return the path.
+> Long output goes in a file - return the path.
 
 When a report asserts something load-bearing with no evidence, don't accept it.
 Check it yourself with `Bash`, or send the agent back for the evidence.

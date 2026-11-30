@@ -53,5 +53,5 @@ Leave a field empty rather than filling it with prose.
 - **RULED-OUT** - what you eliminated, so the next session doesn't redo it
 - **FIX** - the smallest change that would address it
 
-Keep it to 10 lines.
-Longer investigation notes go in a file - return the path.
+Report only what decides the next step.
+Investigation notes go in a file - return the path.

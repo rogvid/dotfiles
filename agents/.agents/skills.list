@@ -10,9 +10,7 @@
 vercel-labs/agent-browser        agent-browser
 addyosmani/agent-skills          documentation-and-adrs
 mattpocock/skills                grilling
-mattpocock/skills                improve-codebase-architecture
 kunchenguid/lavish-axi           lavish
-daymade/claude-code-skills       ui-designer
 
 # --- deliberately NOT installed -------------------------------------------------
 #
@@ -27,9 +25,9 @@ daymade/claude-code-skills       ui-designer
 # Duplicates of something already present:
 #   anthropics/skills   frontend-design     -> the frontend-design plugin covers this
 #
-# Kept despite overlap with superpowers (superpowers is not installed, so this is
-# the TDD skill the implementer agent references):
-#   mattpocock/skills   tdd
+# Removed on 2026-11-30:
+#   mattpocock/skills            tdd, improve-codebase-architecture
+#   daymade/claude-code-skills   ui-designer
 #
 # Works against a curated setup by design:
 #   vercel-labs/skills  find-skills         -> exists to install more skills globally

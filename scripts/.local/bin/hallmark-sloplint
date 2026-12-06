@@ -2,7 +2,7 @@
 # Run Hallmark's sloplint with its render tier ready: the pinned puppeteer-core and
 # the newest Chromium Playwright already installed. Nothing downloads a browser.
 #
-#   hallmark-sloplint --install          install puppeteer-core 26.0.0 from the lockfile
+#   hallmark-sloplint --install          install puppeteer-core 25.18.1 from the lockfile
 #   hallmark-sloplint <files> [args...]  node ~/.agents/skills/hallmark/scripts/sloplint.mjs ...
 #
 # Add --render for the render tier; it writes .hallmark/shots in the current folder.

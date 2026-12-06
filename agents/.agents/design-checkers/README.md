@@ -10,7 +10,7 @@ Neither needs an account or a key, and neither installs a hook.
 
 | Command | What it runs | Pinned by |
 | --- | --- | --- |
-| `hallmark-sloplint` | Hallmark's `sloplint.mjs` from `~/.agents/skills/hallmark` | the vendored skill at commit 04977e1 (`skills/hallmark/UPSTREAM`); `puppeteer-core` 26.0.0 in `package-lock.json` here |
+| `hallmark-sloplint` | Hallmark's `sloplint.mjs` from `~/.agents/skills/hallmark` | the vendored skill at commit 04977e1 (`skills/hallmark/UPSTREAM`); `puppeteer-core` 25.18.1 in `package-lock.json` here |
 | `impeccable-detect` | Impeccable's `detect` verb, and only that verb | engine 0.1.35 and its sha256 from commit fd00b34 (`impeccable/`) |
 
 ## Once per machine

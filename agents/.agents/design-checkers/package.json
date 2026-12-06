@@ -3,6 +3,6 @@
   "private": true,
   "description": "puppeteer-core for Hallmark's render tier (sloplint --render); installed by hallmark-sloplint --install, never downloads a browser",
   "dependencies": {
-    "puppeteer-core": "26.0.0"
+    "puppeteer-core": "25.18.1"
   }
 }

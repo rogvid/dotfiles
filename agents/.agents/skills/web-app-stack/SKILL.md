@@ -41,7 +41,7 @@ Before the first page of a new app is built, and before a redesign of an existin
 2. Make three directions with the Hallmark skill (`/hallmark <prompt>` for a new app, `/hallmark redesign <path>` for a redesign), each drawn from the profile and those verdicts, and different from each other in more than colour.
 3. Screenshot each direction at 390 and 1280 px.
 4. Show Rogvi the three side by side; he picks one and says why.
-5. His words go into the archive as a verdict on the chosen direction, with its two screenshots, and what he says against the others as dislikes: `bin/taste add <link> --verdict like --kind app --words "<his words>" --name "<app> direction B" --shot-390 <file> --shot-1280 <file>`.
+5. The worker never runs `bin/taste add`: it hands Rogvi's pick, his words and the chosen direction's two screenshots to Hugin, who records them with `~/personal/projects/taste/main/bin/taste add <link> --verdict like --kind app --words "<his words>" --name "<app> direction B" --shot-390 <file> --shot-1280 <file>`, and what Rogvi says against the others as dislikes.
 6. The app's DESIGN.md starts from the chosen direction.
    It may depart from the profile where there is a reason, and states the reason where it departs.
 

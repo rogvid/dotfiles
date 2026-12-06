@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Run Hallmark's sloplint with its render tier ready: the pinned puppeteer-core and
+# the newest Chromium Playwright already installed. Nothing downloads a browser.
+#
+#   hallmark-sloplint --install          install puppeteer-core 26.0.0 from the lockfile
+#   hallmark-sloplint <files> [args...]  node ~/.agents/skills/hallmark/scripts/sloplint.mjs ...
+#
+# Add --render for the render tier; it writes .hallmark/shots in the current folder.
+# How-to: ~/.agents/design-checkers/README.md
+set -euo pipefail
+
+self="$(realpath "$0")"
+repo="$(cd "$(dirname "${self}")/../../.." && pwd)"
+readonly self repo
+readonly checkers="${repo}/agents/.agents/design-checkers"
+readonly sloplint="${repo}/agents/.agents/skills/hallmark/scripts/sloplint.mjs"
+readonly prefix="${XDG_DATA_HOME:-${HOME}/.local/share}/design-checkers/hallmark-render"
+
+install_render() {
+  mkdir -p "${prefix}"
+  cp "${checkers}/package.json" "${checkers}/package-lock.json" "${prefix}/"
+  # --ignore-scripts: no install script runs; puppeteer-core has none and fetches no browser.
+  npm ci --prefix "${prefix}" --ignore-scripts --no-audit --no-fund
+}
+
+if [[ "${1:-}" == "--install" ]]; then
+  install_render
+  exit 0
+fi
+
+command -v node >/dev/null 2>&1 || { echo "hallmark-sloplint needs node" >&2; exit 2; }
+if [[ ! -f "${prefix}/node_modules/puppeteer-core/package.json" ]]; then
+  echo "hallmark-sloplint: puppeteer-core is not installed; the render tier will not run. Run: hallmark-sloplint --install" >&2
+elif ! cmp -s "${checkers}/package-lock.json" "${prefix}/package-lock.json"; then
+  echo "hallmark-sloplint: the installed puppeteer-core is not the pinned one. Run: hallmark-sloplint --install" >&2
+fi
+
+if [[ -z "${CHROME_PATH:-}" ]]; then
+  CHROME_PATH="$(find "${HOME}/.cache/ms-playwright" -maxdepth 3 -path '*/chromium-[0-9]*/chrome-linux*/chrome' -type f 2>/dev/null | sort -V | tail -n 1)"
+  if [[ -z "${CHROME_PATH}" ]]; then
+    echo "hallmark-sloplint: no Playwright Chromium in ~/.cache/ms-playwright; set CHROME_PATH" >&2
+  fi
+fi
+export CHROME_PATH
+export HALLMARK_PUPPETEER="${prefix}"
+
+exec node "${sloplint}" "$@"

@@ -1,0 +1,3 @@
+https://github.com/Nutlope/hallmark.git 04977e15f3dfd6ee4b74c887dac3eb52665d6c92 skills/hallmark
+Vendored by scripts/vendor-hallmark; update with: scripts/vendor-hallmark <commit-sha>
+Left out: scripts/install-hook.mjs scripts/lint-hook.mjs scripts/install.mjs

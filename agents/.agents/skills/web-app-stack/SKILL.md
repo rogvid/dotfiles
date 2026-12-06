@@ -36,6 +36,7 @@ Whatever the stack, the deploy, Sentry and operations decisions below still appl
 | Concern | Decision | Details |
 |---|---|---|
 | Tools and tasks | `mise` (`mise.toml` with `dev`, `test`, `smoke` tasks); `uv` for Python; npm for the frontend | [stack.md](references/stack.md) |
+| Visual design | The `hallmark` skill for a new page or a redesign; check pages with `hallmark-sloplint --render` and `impeccable-detect` | `~/.agents/design-checkers/README.md` |
 | Repository | `rogvid/<app>` on GitHub; conventional commits | [stack.md](references/stack.md) |
 | Hosting | The webhost vps-1: one Compose project in `/srv/apps/<app>`, behind the host's Caddy | [deploy.md](references/deploy.md) |
 | Deploys | Push to `main` builds `ghcr.io/rogvid/<app>:sha-<commit>` in GitHub Actions, then `deploy <app> <tag>` over SSH; failed health means automatic rollback | [deploy.md](references/deploy.md) |

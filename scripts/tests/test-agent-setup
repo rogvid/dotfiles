@@ -3,8 +3,9 @@
 # HOME laid out like the real one: a skill pool in ~/.agents/skills and two
 # Claude Code config dirs, ~/.claude and a ~/.claude-work account.
 #
-# curl and npx are stubs that fail loudly, so nothing here reaches the network:
-# peon-ping is already "installed" and the manifest declares no skills.
+# curl, npm and npx are stubs that fail loudly, so nothing here reaches the network:
+# peon-ping is already "installed", the manifest declares no skills, and the
+# design checkers are put in place by hand before the run that would install them.
 #
 # As on the real machine, ~/.agents is a link into the dotfiles repo, which
 # tracks agent-sidebar; grilling stands in for a skill fetched with npx.
@@ -43,7 +44,7 @@ readonly pool="${HOME}/.agents/skills"
 readonly stubs="${scratch}/stubs"
 
 mkdir -p "${stubs}" "${DOTFILES}/agents/.agents" "${HOME}/.claude/hooks/peon-ping"
-for cmd in curl npx; do
+for cmd in curl npm npx; do
     printf '#!/bin/sh\necho "%s must not run" >&2\nexit 1\n' "${cmd}" >"${stubs}/${cmd}"
     chmod +x "${stubs}/${cmd}"
 done
@@ -53,6 +54,11 @@ ln -s "${DOTFILES}/agents/.agents" "${HOME}/.agents"
 printf '#!/bin/sh\n' >"${HOME}/.claude/hooks/peon-ping/peon.sh"
 chmod +x "${HOME}/.claude/hooks/peon-ping/peon.sh"
 printf '# nothing declared\n' >"${DOTFILES}/agents/.agents/skills.list"
+cp -R "${repo}/agents/.agents/design-checkers" "${DOTFILES}/agents/.agents/"
+export XDG_DATA_HOME="${scratch}/data"
+readonly checkers="${XDG_DATA_HOME}/design-checkers"
+engine_version="$(tr -d '[:space:]' <"${DOTFILES}/agents/.agents/design-checkers/impeccable/VERSION")"
+readonly engine_version
 
 for skill in agent-sidebar grilling; do
     mkdir -p "${pool}/${skill}"
@@ -135,6 +141,16 @@ check "--check runs the plugin's setup with --check" same "$(cat "${scratch}/plu
 check "--check reports the missing hook" contains "${out}" "would: add the AskUserQuestion hook to ${settings}"
 check "--check leaves settings.json alone" cmp -s "${settings}" "${scratch}/settings.before"
 check "--check creates no settings.json" not test -e "${HOME}/.claude-fresh/settings.json"
+check "--check reports the missing render tier" contains "${out}" "would: hallmark-sloplint --install"
+check "--check reports the missing impeccable engine" contains "${out}" "would: impeccable-detect --install"
+check "--check installs no checker" not test -e "${checkers}"
+
+# Installed by hand, so the run below finds both checkers and fetches nothing.
+mkdir -p "${checkers}/hallmark-render/node_modules/puppeteer-core" "${checkers}/impeccable/${engine_version}"
+printf '{}\n' >"${checkers}/hallmark-render/node_modules/puppeteer-core/package.json"
+cp "${DOTFILES}/agents/.agents/design-checkers/package-lock.json" "${checkers}/hallmark-render/"
+printf '#!/bin/sh\n' >"${checkers}/impeccable/${engine_version}/impeccable"
+chmod +x "${checkers}/impeccable/${engine_version}/impeccable"
 
 out="$(agent-setup 2>&1)"
 gate_entries() {
@@ -168,6 +184,8 @@ check "Claude Code's synced dir is left alone" test -d "${work}/synced"
 check "a run installs the tmux plugins first" same "$(tail -2 "${scratch}/plugin-runs" | head -1)" "tpm install"
 check "then runs the plugin's setup" same "$(tail -1 "${scratch}/plugin-runs")" "plugin setup "
 check "and shows what it did" contains "${out}" "  linked   something"
+check "an installed render tier is left alone" contains "${out}" "present  puppeteer-core for hallmark-sloplint --render"
+check "and so is the pinned impeccable engine" contains "${out}" "present  impeccable engine ${engine_version}"
 
 undeclared() { sed -n '/in the pool but not declared/,/remove any/p' <<<"$1"; }
 check "a skill dotfiles tracks is not offered for removal" \

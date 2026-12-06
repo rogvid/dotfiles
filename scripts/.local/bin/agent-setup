@@ -9,8 +9,8 @@
 #   agent-setup --check    report what would change, touch nothing
 #
 # Safe to re-run. Links only the skill adapters Claude Code needs, adds the
-# AskUserQuestion hook to each Claude Code settings.json, and runs the agent-sidebar
-# plugin's agent-sidebar-setup - run
+# AskUserQuestion hook to each Claude Code settings.json, runs the agent-sidebar
+# plugin's agent-sidebar-setup and installs the pinned design checkers - run
 # `mise bootstrap dotfiles apply` yourself once you are happy with what this reports.
 set -euo pipefail
 
@@ -188,6 +188,27 @@ agent_sidebar_setup() {
   fi
 }
 
+# The checkers design work runs (~/.agents/design-checkers/README.md), each from the
+# pin dotfiles keeps: puppeteer-core for Hallmark's render tier, Impeccable's engine.
+install_design_checkers() {
+  local pin="${DOTFILES}/agents/.agents/design-checkers"
+  local data="${XDG_DATA_HOME:-${HOME}/.local/share}/design-checkers" version
+  head_ "design checkers -> ${data}"
+  [[ -d "$pin" ]] || { say "no pins at $pin"; return; }
+  if [[ -f "${data}/hallmark-render/node_modules/puppeteer-core/package.json" ]] \
+      && cmp -s "${pin}/package-lock.json" "${data}/hallmark-render/package-lock.json"; then
+    say "present  puppeteer-core for hallmark-sloplint --render"
+  elif would "hallmark-sloplint --install"; then
+    hallmark-sloplint --install | sed 's/^/  /'
+  fi
+  version="$(tr -d '[:space:]' <"${pin}/impeccable/VERSION")"
+  if [[ -x "${data}/impeccable/${version}/impeccable" ]]; then
+    say "present  impeccable engine ${version}"
+  elif would "impeccable-detect --install"; then
+    impeccable-detect --install | sed 's/^/  /'
+  fi
+}
+
 report_undeclared() {
   head_ "in the pool but not declared"
   local declared owned
@@ -209,6 +230,7 @@ main() {
   wire_question_gate
   install_tmux_plugins
   agent_sidebar_setup
+  install_design_checkers
   report_undeclared
   head_ "next"
   say "mise bootstrap dotfiles apply"

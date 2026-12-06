@@ -95,13 +95,14 @@ repos:
         pass_filenames: false
         files: ^(scripts/(\.local/bin/agent-orchestrator|tests/test-agent-orchestrator)|tmux/\.tmux\.conf)$
 
-      # Throwaway HOME with curl and npx stubbed out, so it never installs anything.
+      # Throwaway HOME with curl, npm and npx stubbed out, so it never installs anything.
+      # It runs the design checkers' real --install paths against their pins.
       - id: agent-setup-tests
         name: agent-setup tests
         entry: scripts/tests/test-agent-setup
         language: system
         pass_filenames: false
-        files: ^scripts/(\.local/bin/(agent-setup|agent-question-gate|agent-orchestrator)|tests/test-agent-setup)$
+        files: ^(scripts/(\.local/bin/(agent-setup|agent-question-gate|agent-orchestrator|hallmark-sloplint|impeccable-detect)|tests/test-agent-setup)|agents/\.agents/design-checkers/.*)$
 
       # A stand-in opencode that runs tmux, against a stand-in user server.
       - id: opencode-free-tests

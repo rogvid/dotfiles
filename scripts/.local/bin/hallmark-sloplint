@@ -35,13 +35,10 @@ elif ! cmp -s "${checkers}/package-lock.json" "${prefix}/package-lock.json"; the
   echo "hallmark-sloplint: the installed puppeteer-core is not the pinned one. Run: hallmark-sloplint --install" >&2
 fi
 
-if [[ -z "${CHROME_PATH:-}" ]]; then
-  CHROME_PATH="$(find "${HOME}/.cache/ms-playwright" -maxdepth 3 -path '*/chromium-[0-9]*/chrome-linux*/chrome' -type f 2>/dev/null | sort -V | tail -n 1)"
-  if [[ -z "${CHROME_PATH}" ]]; then
-    echo "hallmark-sloplint: no Playwright Chromium in ~/.cache/ms-playwright; set CHROME_PATH" >&2
-  fi
-fi
-export CHROME_PATH
+# The same two variables mise exports for every agent (mise/.config/mise/config.toml),
+# so a run outside mise matches one of Hallmark's own `node .../sloplint.mjs --render`.
+# Without CHROME_PATH the render tier would start the system Chrome.
+export CHROME_PATH="${CHROME_PATH:-${repo}/scripts/.local/bin/playwright-chromium}"
 export HALLMARK_PUPPETEER="${prefix}"
 
 exec node "${sloplint}" "$@"

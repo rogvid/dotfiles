@@ -23,7 +23,11 @@ impeccable-detect --install    # downloads the engine and refuses it unless the 
 ```
 
 Nothing downloads a browser.
-The render tier and Impeccable's URL mode use the newest Chromium Playwright installed in `~/.cache/ms-playwright`; set `CHROME_PATH` to use another.
+The render tier and Impeccable's URL mode start the browser in `CHROME_PATH`.
+mise sets it for every shell to `~/.local/bin/playwright-chromium`, which starts the newest Chromium Playwright installed in `~/.cache/ms-playwright`, and both wrappers fall back to that launcher when `CHROME_PATH` is unset.
+Set `CHROME_PATH` to use another browser.
+
+mise also sets `HALLMARK_PUPPETEER` to the render tier's folder, so Hallmark's own sweep, `node ~/.agents/skills/hallmark/scripts/sloplint.mjs <files> --render`, runs the same pinned render tier as `hallmark-sloplint`.
 
 ## On a page
 

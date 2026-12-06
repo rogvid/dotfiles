@@ -64,4 +64,7 @@ fi
 
 # DO_NOT_TRACK=1 is Impeccable's documented telemetry switch (its README, "Telemetry").
 export DO_NOT_TRACK=1
+# URL mode starts the browser in CHROME_PATH, else the system Chrome: use Playwright's
+# Chromium, as hallmark-sloplint does, unless CHROME_PATH names another.
+export CHROME_PATH="${CHROME_PATH:-${repo}/scripts/.local/bin/playwright-chromium}"
 exec "${engine}" detect "$@"

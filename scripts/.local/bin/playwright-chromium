@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Start the newest Chromium Playwright installed in ~/.cache/ms-playwright, with the
+# arguments given. The design checkers' CHROME_PATH points here, so it stays right
+# when Playwright replaces its browsers, whose folder names change with each install
+# (chromium-1255, ...). Nothing downloads a browser.
+#
+#   playwright-chromium [chrome args...]   exec that Chromium
+#   playwright-chromium --path             print its path
+#
+# How-to: ~/.agents/design-checkers/README.md
+set -euo pipefail
+
+readonly cache="${HOME}/.cache/ms-playwright"
+# -L follows the cache folder, and the folders in it, when they are symlinks.
+# A missing cache folder is the "none" case below, not an error here.
+chrome="$({ find -L "${cache}" -maxdepth 3 -path '*/chromium-[0-9]*/chrome-linux*/chrome' -type f 2>/dev/null || true; } | sort -V | tail -n 1)"
+readonly chrome
+if [[ -z "${chrome}" ]]; then
+  echo "playwright-chromium: no Playwright Chromium in ${cache}; set CHROME_PATH to another Chromium" >&2
+  exit 127
+fi
+
+if [[ "${1:-}" == "--path" ]]; then
+  echo "${chrome}"
+  exit 0
+fi
+exec "${chrome}" "$@"

@@ -6,6 +6,8 @@
 # curl, npm and npx are stubs that fail loudly, so nothing here reaches the network:
 # peon-ping is already "installed", the manifest declares no skills, and the
 # design checkers are put in place by hand before the run that would install them.
+# Only the last design-checker runs swap npm and curl for stubs that note their
+# arguments, to drive the checkers' real --install paths.
 #
 # As on the real machine, ~/.agents is a link into the dotfiles repo, which
 # tracks agent-sidebar; grilling stands in for a skill fetched with npx.
@@ -197,6 +199,50 @@ check "a second run changes nothing" \
     contains "${out}" "every Claude Code config dir links every pool skill"
 check "a second run leaves settings.json byte-identical" cmp -s "${settings}" "${scratch}/settings.after"
 check "and reports the hook as present" contains "${out}" "every valid settings.json has the hook"
+
+# --- design checkers that are stale or missing ----------------------------------
+# For these runs npm and curl note how they ran instead of failing: npm "installs"
+# puppeteer-core, curl "downloads" a file that is not the pinned engine.
+readonly net_stubs="${scratch}/net-stubs" net_runs="${scratch}/net-runs"
+mkdir -p "${net_stubs}"
+cat >"${net_stubs}/npm" <<STUB
+#!/bin/sh
+echo "npm \$*" >>"${net_runs}"
+while [ \$# -gt 0 ]; do [ "\$1" = --prefix ] && prefix="\$2"; shift; done
+mkdir -p "\${prefix}/node_modules/puppeteer-core"
+echo '{}' >"\${prefix}/node_modules/puppeteer-core/package.json"
+STUB
+cat >"${net_stubs}/curl" <<STUB
+#!/bin/sh
+echo "curl \$*" >>"${net_runs}"
+while [ \$# -gt 0 ]; do [ "\$1" = -o ] && target="\$2"; shift; done
+echo "not the engine" >"\${target}"
+STUB
+chmod +x "${net_stubs}/npm" "${net_stubs}/curl"
+
+# The pinned lockfile changed since the install (an update on purpose): a real run
+# reinstalls the render tier, though puppeteer-core is still there.
+printf 'stale\n' >>"${checkers}/hallmark-render/package-lock.json"
+out="$(PATH="${net_stubs}:${PATH}" agent-setup 2>&1)"
+check "a stale render tier is not reported as present" \
+    not contains "${out}" "present  puppeteer-core for hallmark-sloplint --render"
+check "a real run reinstalls it with npm ci, no install scripts" \
+    same "$(cat "${net_runs}")" \
+    "npm ci --prefix ${checkers}/hallmark-render --ignore-scripts --no-audit --no-fund"
+check "and puts the pinned lockfile in place" \
+    cmp -s "${DOTFILES}/agents/.agents/design-checkers/package-lock.json" "${checkers}/hallmark-render/package-lock.json"
+
+# The engine is missing: a real run downloads it, and refuses a file that is not the pin.
+rm -f "${net_runs}" "${checkers}/impeccable/${engine_version}/impeccable"
+setup_status=0
+out="$(PATH="${net_stubs}:${PATH}" agent-setup 2>&1)" || setup_status=$?
+check "a real run with the engine missing downloads the pinned release" \
+    contains "$(cat "${net_runs}")" "/releases/download/engine-v${engine_version}/impeccable-"
+check "a download that does not match the pin is refused" contains "${out}" "checksum mismatch"
+check "and the run fails" not same "${setup_status}" 0
+check "and installs no engine" not test -e "${checkers}/impeccable/${engine_version}/impeccable"
+check "nor leaves the download behind" \
+    same "$(find "${checkers}/impeccable/${engine_version}" -type f | wc -l)" 0
 
 # --- the registered command ---------------------------------------------------
 registered="$(jq -r '.hooks.PreToolUse[] | select(.matcher == "AskUserQuestion") | .hooks[0].command' "${settings}")"

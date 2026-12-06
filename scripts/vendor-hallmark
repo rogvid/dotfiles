@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Vendor the Hallmark design skill (github.com/Nutlope/hallmark, MIT) at one commit
+# into agents/.agents/skills/hallmark, which ~/.agents/skills serves to every harness.
+#
+#   scripts/vendor-hallmark <commit-sha>
+#
+# Updating is on purpose: name the new commit, read `git diff` of the skill, commit.
+# The fetch goes over https by SHA, so git checks every file against the commit.
+#
+# Left out of the copy, so no agent can wire Hallmark into a settings file:
+#   scripts/install-hook.mjs  adds an edit-time PostToolUse hook to the agent's settings
+#   scripts/lint-hook.mjs     the command that hook runs
+#   scripts/install.mjs       copies the skill into each harness's own skills dir
+set -euo pipefail
+
+readonly upstream="https://github.com/Nutlope/hallmark.git"
+readonly excluded=(scripts/install-hook.mjs scripts/lint-hook.mjs scripts/install.mjs)
+
+commit="${1:-}"
+if [[ ! "${commit}" =~ ^[0-9a-f]{40}$ ]]; then
+  echo "usage: $0 <40-character commit sha>" >&2
+  exit 2
+fi
+
+repo="$(cd "$(dirname "$0")/.." && pwd)"
+readonly repo
+readonly target="${repo}/agents/.agents/skills/hallmark"
+work="$(mktemp -d)"
+readonly work
+trap 'rm -rf "${work}"' EXIT
+
+git -C "${work}" init -q
+git -C "${work}" fetch -q --depth 1 "${upstream}" "${commit}"
+git -C "${work}" -c advice.detachedHead=false checkout -q FETCH_HEAD
+[[ "$(git -C "${work}" rev-parse HEAD)" == "${commit}" ]] || { echo "fetched the wrong commit" >&2; exit 1; }
+[[ -f "${work}/skills/hallmark/SKILL.md" ]] || { echo "no skills/hallmark/SKILL.md at ${commit}" >&2; exit 1; }
+
+for path in "${excluded[@]}"; do
+  rm -f "${work}/skills/hallmark/${path}"
+done
+
+rm -rf "${target}"
+cp -R "${work}/skills/hallmark" "${target}"
+cat >"${target}/UPSTREAM" <<EOF
+${upstream} ${commit} skills/hallmark
+Vendored by scripts/vendor-hallmark; update with: scripts/vendor-hallmark <commit-sha>
+Left out: ${excluded[*]}
+EOF
+echo "vendored hallmark ${commit} into ${target}"

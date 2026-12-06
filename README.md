@@ -37,6 +37,7 @@ Clones use https; switch with `git remote set-url origin git@github.com:rogvid/d
 `agent-setup` installs the agent tooling dotfiles cannot carry: programs with their own installers and skills fetched from upstream repos.
 It installs TPM and the tmux plugins `.tmux.conf` lists, among them [agent-sidebar](https://github.com/rogvid/agent-sidebar): the sidebar on M-2, `agent-scan`, `agent-msg` and `git-wt`.
 Then it runs the plugin's own `agent-sidebar-setup`, which links its skill and television channels and puts `agent-usage-tap` in front of each Claude account's statusline.
+Last it installs the pinned design checkers, `hallmark-sloplint` and `impeccable-detect` ([how-to](agents/.agents/design-checkers/README.md)); the Hallmark skill itself is vendored and updated with `scripts/vendor-hallmark`.
 Run it once after `mise bootstrap`; `agent-setup --check` shows what it would do.
 Then log in to claude once on each account you use.
 

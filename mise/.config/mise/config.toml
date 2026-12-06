@@ -7,6 +7,15 @@ auto_update = true
 [env]
 # terminal-browser sends usage events and crash reports unless told not to.
 TERMINAL_BROWSER_NO_TELEMETRY = "1"
+# Hallmark's own sweep, `node ~/.agents/skills/hallmark/scripts/sloplint.mjs --render`,
+# finds the pinned puppeteer-core only through HALLMARK_PUPPETEER; without it the render
+# tier does not run and the skill offers an unpinned `npm i -g puppeteer-core`.
+# `hallmark-sloplint --install` (run by agent-setup) puts it here.
+HALLMARK_PUPPETEER = "{{ get_env(name='XDG_DATA_HOME', default=env.HOME ~ '/.local/share') }}/design-checkers/hallmark-render"
+# Hallmark and Impeccable's detect start the browser in CHROME_PATH, else the system
+# Chrome. This launcher starts the newest Playwright Chromium, whatever its versioned
+# folder is called. Other tools that read CHROME_PATH get that Chromium too.
+CHROME_PATH = "{{ env.HOME }}/.local/bin/playwright-chromium"
 
 [tools]
 doppler = "latest"

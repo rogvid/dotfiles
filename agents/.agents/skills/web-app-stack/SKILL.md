@@ -1,6 +1,6 @@
 ---
 name: web-app-stack
-description: Rogvi's decisions for building and running web apps - how a new project starts (what are we building, then which stack), the default stack (FastAPI + Vite React SPA in one image), deploying to the webhost vps-1 from GitHub Actions through the provisioning repo, Sentry error monitoring with its privacy rules, uptime checks, heartbeats and backups. Use when starting a new web app, site, API or service, choosing a stack, adding deploys, CI, Sentry, monitoring or backups to an app, or moving an existing app onto the webhost.
+description: Rogvi's decisions for building and running web apps - how a new project starts (what are we building, then which stack, then three design directions from his taste archive before the first page, which a redesign also gets), the default stack (FastAPI + Vite React SPA in one image), deploying to the webhost vps-1 from GitHub Actions through the provisioning repo, Sentry error monitoring with its privacy rules, uptime checks, heartbeats and backups. Use when starting a new web app, site, API or service, choosing a stack, adding deploys, CI, Sentry, monitoring or backups to an app, or moving an existing app onto the webhost.
 ---
 
 # Web app stack
@@ -31,6 +31,23 @@ The default below fits most apps; say so when something else is simpler.
 
 Whatever the stack, the deploy, Sentry and operations decisions below still apply; adapt the mechanics, not the rules.
 
+### Then the look: three directions before the first page
+
+Rogvi's design taste is kept in his taste archive, the private repo `rogvid/taste`, checked out at `~/personal/projects/taste/main`.
+Its README says how to read it.
+Before the first page of a new app is built, and before a redesign of an existing app:
+
+1. Read the archive's `profile.md`, then the closest verdicts: the same kind first (`bin/taste list --kind app`), with Rogvi's words and both screenshots of each.
+2. Make three directions with the Hallmark skill (`/hallmark <prompt>` for a new app, `/hallmark redesign <path>` for a redesign), each drawn from the profile and those verdicts, and different from each other in more than colour.
+3. Screenshot each direction at 390 and 1280 px.
+4. Show Rogvi the three side by side; he picks one and says why.
+5. His words go into the archive as a verdict on the chosen direction, with its two screenshots, and what he says against the others as dislikes: `bin/taste add <link> --verdict like --kind app --words "<his words>" --name "<app> direction B" --shot-390 <file> --shot-1280 <file>`.
+6. The app's DESIGN.md starts from the chosen direction.
+   It may depart from the profile where there is a reason, and states the reason where it departs.
+
+No page is built before Rogvi has picked.
+The profile is a default, not a rule.
+
 ## What every app gets
 
 | Concern | Decision | Details |
@@ -48,10 +65,11 @@ Whatever the stack, the deploy, Sentry and operations decisions below still appl
 ## Order of work for a new app
 
 1. The conversation above, and a stack Rogvi agreed to.
-2. Scaffold from [stack.md](references/stack.md): health endpoint, Dockerfile that runs read-only, `mise` tasks, a smoke test of the built image.
-3. Sentry from [sentry.md](references/sentry.md), including its privacy test, and confirm a real error lands.
-4. Deploy from [deploy.md](references/deploy.md): DNS, `app:new`, `app:key`, the workflow, the first deploy.
-5. Operations from [operations.md](references/operations.md): uptime check, dump hook if it has a database, a restore check.
+2. Three directions from his taste archive, his pick, and a DESIGN.md from it, as above.
+3. Scaffold from [stack.md](references/stack.md): health endpoint, Dockerfile that runs read-only, `mise` tasks, a smoke test of the built image.
+4. Sentry from [sentry.md](references/sentry.md), including its privacy test, and confirm a real error lands.
+5. Deploy from [deploy.md](references/deploy.md): DNS, `app:new`, `app:key`, the workflow, the first deploy.
+6. Operations from [operations.md](references/operations.md): uptime check, dump hook if it has a database, a restore check.
 
 Each step that touches the provisioning repo (`~/personal/projects/provisioning`) is a change there too, with its own commit.
 
@@ -62,6 +80,7 @@ Each app may differ from it where Rogvi agreed to: another stack, two containers
 Those choices live in the app's own repository, in its `AGENTS.md` under a `## Stack choices` heading, one line each with the reason.
 
 - Working on an existing app: read that section first; where it says something different, it wins over this skill.
+- Redesigning an existing app: the three directions above come first, as for a new app.
 - When Rogvi agrees to a difference (in the start-of-project conversation or later), add it there, never here.
 - An app with no such section follows this skill exactly.
 - Examples of apps already on the model: the `app:` blocks in the provisioning repo's `hosts/mise.vps-1.toml`.

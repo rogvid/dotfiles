@@ -19,6 +19,11 @@ First work out with Rogvi, in a short conversation (the `grilling` skill fits), 
 4. Who logs in, and whether it handles personal data (it usually does: see the privacy rules in [sentry.md](references/sentry.md)).
 5. Anything that forces a choice: SEO and server rendering, an existing codebase, a library only one language has.
 
+Next, before the stack and the three design directions, a worker makes a mockup in about 15 minutes.
+Only the main moment from point 1 works, and everything around it (other screens, data, login, backend) is faked.
+The mockup is marked unreviewed on the page itself and shown to Rogvi as it is.
+The stack, the three directions, the DESIGN.md and the build follow only if he says the idea is worth it.
+
 Then propose a stack with one line of reasoning and get a yes before writing code.
 The default below fits most apps; say so when something else is simpler.
 

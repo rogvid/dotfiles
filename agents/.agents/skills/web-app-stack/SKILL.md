@@ -19,7 +19,15 @@ First work out with Rogvi, in a short conversation (the `grilling` skill fits), 
 4. Who logs in, and whether it handles personal data (it usually does: see the privacy rules in [sentry.md](references/sentry.md)).
 5. Anything that forces a choice: SEO and server rendering, an existing codebase, a library only one language has.
 
-Then propose a stack with one line of reasoning and get a yes before writing code.
+Next, before the stack and the three design directions, a worker makes a mockup in about 15 minutes, to show whether the idea is worth building.
+It is one self-contained HTML file in the worktree's `.scratch/mockup/`, in which only the main moment from point 1 works and everything around it (other screens, data, login, backend) is faked.
+The mockup is marked unreviewed on the page itself, and the worker hands Hugin the file, a 390 px screenshot and a short video of the main moment; Hugin shows them to Rogvi.
+It skips Hallmark and both page checks (`hallmark-sloplint` and `impeccable-detect`), because it shows whether the idea is worth it, not how it looks.
+The privacy rule still holds for it: nothing is loaded from outside the machine, and its fonts and pictures are self-hosted.
+After Rogvi's answer the mockup is thrown away, and it never becomes the start of the build.
+The stack, the three directions, the DESIGN.md and the build follow only if he says the idea is worth it.
+
+Then propose a stack with one line of reasoning and get a yes before writing the app's code.
 The default below fits most apps; say so when something else is simpler.
 
 | Situation | Stack |
@@ -35,17 +43,17 @@ Whatever the stack, the deploy, Sentry and operations decisions below still appl
 
 Rogvi's design taste is kept in his taste archive, the private repo `rogvid/taste`, checked out at `~/personal/projects/taste/main`.
 Its README says how to read it.
-Before the first page of a new app is built, and before a redesign of an existing app:
+Before the first page of a new app is built (the throwaway mockup above is not one), and before a redesign of an existing app:
 
 1. Read the archive's `profile.md`, then the closest verdicts: the same kind first (`bin/taste list --kind app`), with Rogvi's words and both screenshots of each.
 2. Make three directions with the Hallmark skill (`/hallmark <prompt>` for a new app, `/hallmark redesign <path>` for a redesign), each drawn from the profile and those verdicts, and different from each other in more than colour.
 3. Screenshot each direction at 390 and 1280 px.
 4. Show Rogvi the three side by side; he picks one and says why.
-5. The worker never runs `bin/taste add`: it hands Rogvi's pick, his words and the chosen direction's two screenshots to Hugin, who records them with `~/personal/projects/taste/main/bin/taste add <link> --verdict like --kind app --words "<his words>" --name "<app> direction B" --shot-390 <file> --shot-1280 <file>`, and what Rogvi says against the others as dislikes.
+5. The worker never runs `bin/taste add`: it hands Rogvi's pick, his words and the two screenshots of each of the three directions to Hugin, who records the pick with `~/personal/projects/taste/main/bin/taste add <link> --verdict like --kind app --words "<his words>" --name "<app> direction B" --shot-390 <file> --shot-1280 <file>`, and the other two, with what Rogvi says against them, as dislikes.
 6. The app's DESIGN.md starts from the chosen direction.
    It may depart from the profile where there is a reason, and states the reason where it departs.
 
-No page is built before Rogvi has picked.
+Apart from the throwaway mockup, no page is built before Rogvi has picked.
 The profile is a default, not a rule.
 
 ## What every app gets
@@ -53,7 +61,7 @@ The profile is a default, not a rule.
 | Concern | Decision | Details |
 |---|---|---|
 | Tools and tasks | `mise` (`mise.toml` with `dev`, `test`, `smoke` tasks); `uv` for Python; npm for the frontend | [stack.md](references/stack.md) |
-| Visual design | The `hallmark` skill for a new page or a redesign; check pages with `hallmark-sloplint --render` and `impeccable-detect`. Self-host the page's fonts and pictures: no `fonts.googleapis.com`, `api.fontshare.com` or Wikimedia hotlinks, which send every visitor's address to those hosts. Never run Hallmark's `capture.mjs --cdp` against a browser you did not start, since that port can be a signed-in browser | `~/.agents/design-checkers/README.md` |
+| Visual design | Every page except the throwaway mockup, whose rules are in its step above: the `hallmark` skill for a new page or a redesign; check pages with `hallmark-sloplint --render` and `impeccable-detect`. Self-host the page's fonts and pictures: no `fonts.googleapis.com`, `api.fontshare.com` or Wikimedia hotlinks, which send every visitor's address to those hosts. For every page and picture, the mockup included, never run Hallmark's `capture.mjs --cdp` against a browser you did not start, since that port can be a signed-in browser | `~/.agents/design-checkers/README.md` |
 | Repository | `rogvid/<app>` on GitHub; conventional commits | [stack.md](references/stack.md) |
 | Hosting | The webhost vps-1: one Compose project in `/srv/apps/<app>`, behind the host's Caddy | [deploy.md](references/deploy.md) |
 | Deploys | Push to `main` builds `ghcr.io/rogvid/<app>:sha-<commit>` in GitHub Actions, then `deploy <app> <tag>` over SSH; failed health means automatic rollback | [deploy.md](references/deploy.md) |
@@ -65,7 +73,7 @@ The profile is a default, not a rule.
 
 ## Order of work for a new app
 
-1. The conversation above, and a stack Rogvi agreed to.
+1. The conversation above, the mockup and Rogvi's word that the idea is worth it (stop here without it), and a stack he agreed to.
 2. Three directions from his taste archive, his pick, and a DESIGN.md from it, as above.
 3. Scaffold from [stack.md](references/stack.md): health endpoint, Dockerfile that runs read-only, `mise` tasks, a smoke test of the built image.
 4. Sentry from [sentry.md](references/sentry.md), including its privacy test, and confirm a real error lands.

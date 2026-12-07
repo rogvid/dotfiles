@@ -1,6 +1,6 @@
 ---
 name: web-app-stack
-description: Rogvi's decisions for building and running web apps - how a new project starts (what are we building, then which stack, then three design directions from his taste archive before the first page, which a redesign also gets), the default stack (FastAPI + Vite React SPA in one image), deploying to the webhost vps-1 from GitHub Actions through the provisioning repo, Sentry error monitoring with its privacy rules, uptime checks, heartbeats and backups. Use when starting a new web app, site, API or service, choosing a stack, adding deploys, CI, Sentry, monitoring or backups to an app, or moving an existing app onto the webhost.
+description: Rogvi's decisions for building and running web apps - how a new project starts (what are we building, then a mockup of the main moment, then which stack, then three design directions from his taste archive before the first page; a redesign gets the three directions and no mockup), the default stack (FastAPI + Vite React SPA in one image), deploying to the webhost vps-1 from GitHub Actions through the provisioning repo, Sentry error monitoring with its privacy rules, uptime checks, heartbeats and backups. Use when starting a new web app, site, API or service, choosing a stack, adding deploys, CI, Sentry, monitoring or backups to an app, or moving an existing app onto the webhost.
 ---
 
 # Web app stack
@@ -20,10 +20,12 @@ First work out with Rogvi, in a short conversation (the `grilling` skill fits), 
 5. Anything that forces a choice: SEO and server rendering, an existing codebase, a library only one language has.
 
 Next, before the stack and the three design directions, a worker makes a mockup in about 15 minutes, to show whether the idea is worth building.
-It is one self-contained HTML file in the worktree's `.scratch/mockup/`, in which only the main moment from point 1 works and everything around it (other screens, data, login, backend) is faked.
+It is one self-contained HTML file in which only the main moment from point 1 works and everything around it (other screens, data, login, backend) is faked.
+Before the app's repo exists it goes in `.scratch/mockup/` of the folder the worker was started in; once the repo exists, in its worktree's `.scratch/mockup/`.
 The mockup is marked unreviewed on the page itself, and the worker hands Hugin the file, a 390 px screenshot and a short video of the main moment; Hugin shows them to Rogvi.
 It skips Hallmark and both page checks (`hallmark-sloplint` and `impeccable-detect`), because it shows whether the idea is worth it, not how it looks.
 The privacy rule still holds for it: nothing is loaded from outside the machine, and its fonts and pictures are self-hosted.
+So does the rule under Visual design below: never run Hallmark's `capture.mjs --cdp` against a browser the worker did not start.
 After Rogvi's answer the mockup is thrown away, and it never becomes the start of the build.
 The stack, the three directions, the DESIGN.md and the build follow only if he says the idea is worth it.
 
@@ -89,7 +91,7 @@ Each app may differ from it where Rogvi agreed to: another stack, two containers
 Those choices live in the app's own repository, in its `AGENTS.md` under a `## Stack choices` heading, one line each with the reason.
 
 - Working on an existing app: read that section first; where it says something different, it wins over this skill.
-- Redesigning an existing app: the three directions above come first, as for a new app.
+- Redesigning an existing app: the three directions above come first, as for a new app, and there is no mockup.
 - When Rogvi agrees to a difference (in the start-of-project conversation or later), add it there, never here.
 - An app with no such section follows this skill exactly.
 - Examples of apps already on the model: the `app:` blocks in the provisioning repo's `hosts/mise.vps-1.toml`.

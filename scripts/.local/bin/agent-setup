@@ -10,7 +10,8 @@
 #
 # Safe to re-run. Links only the skill adapters Claude Code needs, adds the
 # AskUserQuestion hook to each Claude Code settings.json, runs the agent-sidebar
-# plugin's agent-sidebar-setup and installs the pinned design checkers - run
+# plugin's agent-sidebar-setup and installs the pinned design checkers and the
+# frontend workers' DevTools MCP server - run
 # `mise bootstrap dotfiles apply` yourself once you are happy with what this reports.
 set -euo pipefail
 
@@ -209,6 +210,22 @@ install_design_checkers() {
   fi
 }
 
+# The Chrome DevTools MCP server that only frontend workers start (~/.agents/frontend/
+# README.md), from the version pinned in the lockfile there.
+install_frontend_kit() {
+  local pin="${DOTFILES}/agents/.agents/frontend"
+  local data="${XDG_DATA_HOME:-${HOME}/.local/share}/frontend-kit" version
+  head_ "frontend kit -> ${data}"
+  [[ -f "${pin}/package-lock.json" ]] || { say "no pin at ${pin}"; return; }
+  version="$(jq -r '.packages["node_modules/chrome-devtools-mcp"].version' "${pin}/package-lock.json" 2>/dev/null || echo pinned)"
+  if [[ -f "${data}/node_modules/chrome-devtools-mcp/package.json" ]] \
+      && cmp -s "${pin}/package-lock.json" "${data}/package-lock.json"; then
+    say "present  chrome-devtools-mcp ${version}"
+  elif would "chrome-devtools-mcp-pinned --install"; then
+    chrome-devtools-mcp-pinned --install | sed 's/^/  /'
+  fi
+}
+
 report_undeclared() {
   head_ "in the pool but not declared"
   local declared owned
@@ -231,6 +248,7 @@ main() {
   install_tmux_plugins
   agent_sidebar_setup
   install_design_checkers
+  install_frontend_kit
   report_undeclared
   head_ "next"
   say "mise bootstrap dotfiles apply"

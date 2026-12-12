@@ -37,7 +37,8 @@ Clones use https; switch with `git remote set-url origin git@github.com:rogvid/d
 `agent-setup` installs the agent tooling dotfiles cannot carry: programs with their own installers and skills fetched from upstream repos.
 It installs TPM and the tmux plugins `.tmux.conf` lists, among them [agent-sidebar](https://github.com/rogvid/agent-sidebar): the sidebar on M-2, `agent-scan`, `agent-msg` and `git-wt`.
 Then it runs the plugin's own `agent-sidebar-setup`, which links its skill and television channels and puts `agent-usage-tap` in front of each Claude account's statusline.
-Last it installs the pinned design checkers, `hallmark-sloplint` and `impeccable-detect` ([how-to](agents/.agents/design-checkers/README.md)); the Hallmark skill itself is vendored and updated with `scripts/vendor-hallmark`.
+Last it installs the pinned design checkers, `hallmark-sloplint` and `impeccable-detect` ([how-to](agents/.agents/design-checkers/README.md)); the Hallmark skill itself is vendored and updated with `scripts/vendor-skill hallmark <commit>`.
+It also installs the pinned Chrome DevTools MCP server that only frontend workers start (below).
 Run it once after `mise bootstrap`; `agent-setup --check` shows what it would do.
 Then log in to claude once on each account you use.
 
@@ -51,6 +52,19 @@ Nothing else needs setting up by hand:
 - It starts on the default claude account, `~/.claude`, unless the tmux option `@agent-orchestrator-account` names another (see [Adding an agent account](#adding-an-agent-account)).
   On a machine without the named account, M-1 says so on the status line and starts nothing; `agent-sidebar-tmux accounts` lists the ones there are.
 - Without the hugin repo, M-1 says how to clone it and starts nothing.
+
+### Frontend workers
+
+Frontend development and review workers get two vendored skills, `gemini-frontend-design` and `ux-usability-foundations` (in `~/.agents/skills` like Hallmark, updated with `scripts/vendor-skill`), plus a pinned, quiet Chrome DevTools MCP server and a log of their Skill tool calls.
+The server and the log come only from the launch line, never from a global setting.
+Hugin starts such a worker with:
+
+```bash
+launch="claude --mcp-config ~/.agents/frontend/mcp.json --settings ~/.agents/frontend/settings.json -- \"\$(cat $brief)\""
+worker=$(agent-sidebar-tmux spawn "$TMUX_PANE" "design/<topic>" "$launch")
+```
+
+[`agents/.agents/frontend/README.md`](agents/.agents/frontend/README.md) explains each piece, how to check a worker's Skill calls, and how to move the pins; `scripts/check-devtools-quiet` proves the server contacts nothing but the page under test.
 
 ### Adding an agent account
 

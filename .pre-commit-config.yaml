@@ -30,7 +30,7 @@ repos:
       - id: check-shebang-scripts-are-executable
         # Sourced, not executed: the shebang is there for editors and
         # shellcheck, and an exec bit on them would be a lie. Hallmark is
-        # vendored as upstream ships it (scripts/vendor-hallmark), run with node.
+        # vendored as upstream ships it (scripts/vendor-skill), run with node.
         exclude: |
           (?x)^(
             zsh/zsh\.d/.*
@@ -102,7 +102,7 @@ repos:
         entry: scripts/tests/test-agent-setup
         language: system
         pass_filenames: false
-        files: ^(scripts/(\.local/bin/(agent-setup|agent-question-gate|agent-orchestrator|hallmark-sloplint|impeccable-detect)|tests/test-agent-setup)|agents/\.agents/design-checkers/.*)$
+        files: ^(scripts/(\.local/bin/(agent-setup|agent-question-gate|agent-orchestrator|hallmark-sloplint|impeccable-detect|chrome-devtools-mcp-pinned)|tests/test-agent-setup)|agents/\.agents/(design-checkers|frontend|skills/(gemini-frontend-design|ux-usability-foundations))/.*)$
 
       # A stand-in opencode that runs tmux, against a stand-in user server.
       - id: opencode-free-tests
@@ -111,6 +111,14 @@ repos:
         language: system
         pass_filenames: false
         files: ^scripts/(\.local/bin/opencode-free|tests/test-opencode-free)$
+
+      # Real Skill-tool hook input through the hook command settings.json declares.
+      - id: skill-log-tests
+        name: skill-log tests
+        entry: scripts/tests/test-skill-log
+        language: system
+        pass_filenames: false
+        files: ^(scripts/(\.local/bin/agent-skill-log|tests/test-skill-log|tests/fixtures/skill-calls\.jsonl)|agents/\.agents/frontend/settings\.json)$
 
       - id: ztp-tests
         name: ztp tests

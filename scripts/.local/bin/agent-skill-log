@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Claude Code PostToolUse hook for the Skill tool: append one line per call to
+# ${XDG_STATE_HOME:-~/.local/state}/claude-skill-calls.tsv, so the skills a worker's
+# report says it invoked can be checked against what it did.
+#
+#   <time UTC>\t<session id>\t<skill name>
+#
+# It records nothing else from the hook input. Pure bash, no model call and no other
+# program, and the hook is async, so it cannot block or slow the tool call. It never
+# fails the call: any problem leaves the line out and exits 0.
+#
+# Wired by ~/.agents/frontend/settings.json, which the frontend launch line passes.
+# Test: scripts/tests/test-skill-log
+set -u
+
+input="$(cat)" || exit 0
+re_session='"session_id"[[:space:]]*:[[:space:]]*"([^"\\]*)"'
+re_tool='"tool_name"[[:space:]]*:[[:space:]]*"Skill"'
+re_skill='"tool_input"[[:space:]]*:[[:space:]]*\{[^}]*"skill"[[:space:]]*:[[:space:]]*"([^"\\]*)"'
+
+[[ "${input}" =~ ${re_tool} ]] || exit 0
+session="unknown"
+[[ "${input}" =~ ${re_session} ]] && session="${BASH_REMATCH[1]}"
+skill="unknown"
+[[ "${input}" =~ ${re_skill} ]] && skill="${BASH_REMATCH[1]}"
+
+log="${XDG_STATE_HOME:-${HOME}/.local/state}/claude-skill-calls.tsv"
+mkdir -p "${log%/*}" 2>/dev/null || exit 0
+TZ=UTC printf -v now '%(%Y-%m-%dT%H:%M:%SZ)T' -1
+# One write of a short line in append mode: concurrent sessions cannot interleave it.
+printf '%s\t%s\t%s\n' "${now}" "${session}" "${skill}" >>"${log}" 2>/dev/null
+exit 0

@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Vendor a third-party skill at one commit into agents/.agents/skills/<skill>, which
+# ~/.agents/skills serves to every harness (agent-setup links it into each Claude Code
+# config dir).
+#
+#   scripts/vendor-skill <skill> <commit-sha>
+#
+# Only the skills in the table below can be vendored, each from its own upstream path.
+# Updating is on purpose: name the new commit, read `git diff` of the skill, commit.
+# The fetch goes over https by SHA, so git checks every file against the commit.
+#
+# When the skill's folder has no licence of its own, the repository's LICENSE (and
+# NOTICE, if there is one) is copied in next to it, as both MIT and Apache-2.0 ask.
+#
+# Left out of the Hallmark copy, so no agent can wire Hallmark into a settings file:
+#   scripts/install-hook.mjs  adds an edit-time PostToolUse hook to the agent's settings
+#   scripts/lint-hook.mjs     the command that hook runs
+#   scripts/install.mjs       copies the skill into each harness's own skills dir
+set -euo pipefail
+
+usage() {
+  echo "usage: $0 <hallmark|gemini-frontend-design|ux-usability-foundations> <40-character commit sha>" >&2
+  exit 2
+}
+
+skill="${1:-}"
+commit="${2:-}"
+excluded=()
+case "${skill}" in
+  hallmark)
+    upstream="https://github.com/Nutlope/hallmark.git"
+    path="skills/hallmark"
+    excluded=(scripts/install-hook.mjs scripts/lint-hook.mjs scripts/install.mjs)
+    ;;
+  gemini-frontend-design)
+    upstream="https://github.com/google-gemini/demolab.git"
+    path="skills/gemini-frontend-design"
+    ;;
+  ux-usability-foundations)
+    upstream="https://github.com/hueyexe/frontend-agent-skills.git"
+    path="ux-usability-foundations"
+    ;;
+  *) usage ;;
+esac
+[[ "${commit}" =~ ^[0-9a-f]{40}$ ]] || usage
+readonly skill commit upstream path excluded
+
+repo="$(cd "$(dirname "$0")/.." && pwd)"
+readonly repo
+readonly target="${repo}/agents/.agents/skills/${skill}"
+work="$(mktemp -d)"
+readonly work
+trap 'rm -rf "${work}"' EXIT
+
+git -C "${work}" init -q
+git -C "${work}" fetch -q --depth 1 "${upstream}" "${commit}"
+git -C "${work}" -c advice.detachedHead=false checkout -q FETCH_HEAD
+[[ "$(git -C "${work}" rev-parse HEAD)" == "${commit}" ]] || { echo "fetched the wrong commit" >&2; exit 1; }
+[[ -f "${work}/${path}/SKILL.md" ]] || { echo "no ${path}/SKILL.md at ${commit}" >&2; exit 1; }
+
+for file in "${excluded[@]}"; do
+  rm -f "${work}/${path}/${file}"
+done
+
+copied=()
+if [[ ! -e "${work}/${path}/LICENSE" ]]; then
+  for file in LICENSE NOTICE; do
+    if [[ -f "${work}/${file}" ]]; then
+      cp "${work}/${file}" "${work}/${path}/${file}"
+      copied+=("${file}")
+    fi
+  done
+  [[ -e "${work}/${path}/LICENSE" ]] || { echo "no LICENSE in ${path} or at the repository root" >&2; exit 1; }
+fi
+
+rm -rf "${target}"
+cp -R "${work}/${path}" "${target}"
+{
+  echo "${upstream} ${commit} ${path}"
+  echo "Vendored by scripts/vendor-skill; update with: scripts/vendor-skill ${skill} <commit-sha>"
+  if (( ${#excluded[@]} )); then echo "Left out: ${excluded[*]}"; fi
+  if (( ${#copied[@]} )); then echo "From the repository root: ${copied[*]}"; fi
+} >"${target}/UPSTREAM"
+echo "vendored ${skill} ${commit} into ${target}"

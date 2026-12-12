@@ -57,8 +57,12 @@ printf '#!/bin/sh\n' >"${HOME}/.claude/hooks/peon-ping/peon.sh"
 chmod +x "${HOME}/.claude/hooks/peon-ping/peon.sh"
 printf '# nothing declared\n' >"${DOTFILES}/agents/.agents/skills.list"
 cp -R "${repo}/agents/.agents/design-checkers" "${DOTFILES}/agents/.agents/"
+cp -R "${repo}/agents/.agents/frontend" "${DOTFILES}/agents/.agents/"
 export XDG_DATA_HOME="${scratch}/data"
 readonly checkers="${XDG_DATA_HOME}/design-checkers"
+readonly frontend_kit="${XDG_DATA_HOME}/frontend-kit"
+# The skills frontend workers must invoke, as this repo vendors them.
+readonly frontend_skills=(gemini-frontend-design ux-usability-foundations)
 engine_version="$(tr -d '[:space:]' <"${DOTFILES}/agents/.agents/design-checkers/impeccable/VERSION")"
 readonly engine_version
 
@@ -67,8 +71,14 @@ for skill in agent-sidebar grilling; do
     printf -- '---\nname: %s\n---\n' "${skill}" >"${pool}/${skill}/SKILL.md"
 done
 mkdir -p "${pool}/not-a-skill"
+for skill in "${frontend_skills[@]}"; do
+    cp -R "${repo}/agents/.agents/skills/${skill}" "${pool}/"
+done
 git init -q "${DOTFILES}"
 git -C "${DOTFILES}" add agents/.agents/skills/agent-sidebar
+for skill in "${frontend_skills[@]}"; do
+    git -C "${DOTFILES}" add "agents/.agents/skills/${skill}"
+done
 
 # ~/.claude already has one link, a skill of its own named like a pool skill,
 # a link to a pool skill since removed, and an unrelated broken link.
@@ -146,6 +156,8 @@ check "--check creates no settings.json" not test -e "${HOME}/.claude-fresh/sett
 check "--check reports the missing render tier" contains "${out}" "would: hallmark-sloplint --install"
 check "--check reports the missing impeccable engine" contains "${out}" "would: impeccable-detect --install"
 check "--check installs no checker" not test -e "${checkers}"
+check "--check reports the missing DevTools server" contains "${out}" "would: chrome-devtools-mcp-pinned --install"
+check "--check installs no DevTools server" not test -e "${frontend_kit}"
 
 # Installed by hand, so the run below finds both checkers and fetches nothing.
 mkdir -p "${checkers}/hallmark-render/node_modules/puppeteer-core" "${checkers}/impeccable/${engine_version}"
@@ -153,6 +165,9 @@ printf '{}\n' >"${checkers}/hallmark-render/node_modules/puppeteer-core/package.
 cp "${DOTFILES}/agents/.agents/design-checkers/package-lock.json" "${checkers}/hallmark-render/"
 printf '#!/bin/sh\n' >"${checkers}/impeccable/${engine_version}/impeccable"
 chmod +x "${checkers}/impeccable/${engine_version}/impeccable"
+mkdir -p "${frontend_kit}/node_modules/chrome-devtools-mcp"
+printf '{}\n' >"${frontend_kit}/node_modules/chrome-devtools-mcp/package.json"
+cp "${DOTFILES}/agents/.agents/frontend/package-lock.json" "${frontend_kit}/"
 
 out="$(agent-setup 2>&1)"
 gate_entries() {
@@ -182,12 +197,20 @@ check "and the run says why it was skipped" contains "${out}" "skipped  ${claude
 check "a link to a removed pool skill is pruned" not test -L "${claude}/gone"
 check "an unrelated broken link is left alone" test -L "${claude}/elsewhere"
 check "Claude Code's synced dir is left alone" test -d "${work}/synced"
+for skill in "${frontend_skills[@]}"; do
+    check "the vendored ${skill} is linked into ~/.claude" links_to_pool "${claude}/${skill}" "${skill}"
+    check "and into an account's config dir" links_to_pool "${work}/${skill}" "${skill}"
+    check "and its SKILL.md names it" grep -q "^name: ${skill}\$" "${work}/${skill}/SKILL.md"
+done
 
 check "a run installs the tmux plugins first" same "$(tail -2 "${scratch}/plugin-runs" | head -1)" "tpm install"
 check "then runs the plugin's setup" same "$(tail -1 "${scratch}/plugin-runs")" "plugin setup "
 check "and shows what it did" contains "${out}" "  linked   something"
 check "an installed render tier is left alone" contains "${out}" "present  puppeteer-core for hallmark-sloplint --render"
 check "and so is the pinned impeccable engine" contains "${out}" "present  impeccable engine ${engine_version}"
+check "and the pinned DevTools server" contains "${out}" "present  chrome-devtools-mcp 1.14.0"
+check "vendored skills are not offered for removal" \
+    not contains "$(sed -n '/in the pool but not declared/,/remove any/p' <<<"${out}")" "  gemini-frontend-design"
 
 undeclared() { sed -n '/in the pool but not declared/,/remove any/p' <<<"$1"; }
 check "a skill dotfiles tracks is not offered for removal" \
@@ -243,6 +266,21 @@ check "and the run fails" not same "${setup_status}" 0
 check "and installs no engine" not test -e "${checkers}/impeccable/${engine_version}/impeccable"
 check "nor leaves the download behind" \
     same "$(find "${checkers}/impeccable/${engine_version}" -type f | wc -l)" 0
+
+# The DevTools server's lockfile changed since the install (a new pin): a real run
+# reinstalls it from the lockfile, with no install scripts. The engine is put back by
+# hand first, so the run gets that far.
+printf '#!/bin/sh\n' >"${checkers}/impeccable/${engine_version}/impeccable"
+chmod +x "${checkers}/impeccable/${engine_version}/impeccable"
+rm -f "${net_runs}"
+printf 'stale\n' >>"${frontend_kit}/package-lock.json"
+out="$(PATH="${net_stubs}:${PATH}" agent-setup 2>&1)"
+check "a stale DevTools server is not reported as present" \
+    not contains "${out}" "present  chrome-devtools-mcp"
+check "a real run reinstalls the DevTools server with npm ci, no install scripts" \
+    same "$(cat "${net_runs}")" "npm ci --prefix ${frontend_kit} --ignore-scripts --no-audit --no-fund"
+check "and puts the pinned lockfile in place" \
+    cmp -s "${DOTFILES}/agents/.agents/frontend/package-lock.json" "${frontend_kit}/package-lock.json"
 
 # --- the registered command ---------------------------------------------------
 registered="$(jq -r '.hooks.PreToolUse[] | select(.matcher == "AskUserQuestion") | .hooks[0].command' "${settings}")"

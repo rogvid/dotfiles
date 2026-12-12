@@ -107,6 +107,10 @@ Thumbs.db
 !/agents/.agents/skills/web-app-stack/**
 !/agents/.agents/skills/hallmark/
 !/agents/.agents/skills/hallmark/**
+!/agents/.agents/skills/gemini-frontend-design/
+!/agents/.agents/skills/gemini-frontend-design/**
+!/agents/.agents/skills/ux-usability-foundations/
+!/agents/.agents/skills/ux-usability-foundations/**
 /agents/.agents/.skill-lock.json
 /television/.config/television/cable/*
 !/television/.config/television/cable/dirs.toml

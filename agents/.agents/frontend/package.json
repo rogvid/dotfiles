@@ -1,0 +1,8 @@
+{
+  "name": "frontend-kit",
+  "private": true,
+  "description": "chrome-devtools-mcp for frontend workers; installed by chrome-devtools-mcp-pinned --install, never downloads a browser",
+  "dependencies": {
+    "chrome-devtools-mcp": "1.14.0"
+  }
+}

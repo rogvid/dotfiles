@@ -1,6 +1,6 @@
 ---
 name: web-app-stack
-description: Rogvi's decisions for building and running web apps - how a new project starts (what are we building, then a mockup of the main moment, then which stack, then three design directions from his taste archive before the first page; a redesign gets the three directions and no mockup), the default stack (FastAPI + Vite React SPA in one image), deploying to the webhost vps-1 from GitHub Actions through the provisioning repo, Sentry error monitoring with its privacy rules, uptime checks, heartbeats and backups. Use when starting a new web app, site, API or service, choosing a stack, adding deploys, CI, Sentry, monitoring or backups to an app, or moving an existing app onto the webhost.
+description: Rogvi's decisions for building and running web apps - how a new project starts (what are we building, then a mockup of the main moment, then which stack, then three design directions from his taste archive before the first page; a redesign gets the three directions and no mockup), how frontend development and review workers start and report (mandatory skills invoked through the Skill tool, the DevTools MCP server, a critique of every screen first, three skill lists at the end), the default stack (FastAPI + Vite React SPA in one image), deploying to the webhost vps-1 from GitHub Actions through the provisioning repo, Sentry error monitoring with its privacy rules, uptime checks, heartbeats and backups. Use when starting a new web app, site, API or service, choosing a stack, adding deploys, CI, Sentry, monitoring or backups to an app, or moving an existing app onto the webhost.
 ---
 
 # Web app stack
@@ -57,6 +57,19 @@ Before the first page of a new app is built (the throwaway mockup above is not o
 
 Apart from the throwaway mockup, no page is built before Rogvi has picked.
 The profile is a default, not a rule.
+
+#### Frontend workers: skills, DevTools and the report
+
+Every worker that develops or reviews a frontend (the directions above, the build, a redesign, a design review) works this way:
+
+1. The skills `gemini-frontend-design` and `ux-usability-foundations` are mandatory, next to `hallmark` where the steps above name it.
+   `modern-web-guidance` was asked for as a third and is left out until Rogvi decides, because it fetches its CLI at each use and that CLI reports each search to Google (`~/.agents/frontend/README.md`, "Left out").
+2. Hugin starts the worker with the launch line in `~/.agents/frontend/README.md`, which gives it the pinned Chrome DevTools MCP server and logs its Skill tool calls; no other session gets either.
+3. The brief names each mandatory skill and says "invoke each named skill through the Skill tool before starting".
+   Reading a skill's files is not invoking it.
+4. The first deliverable of design work is a written critique of every screen, at desktop width and at 390x844, before any change: what each screen is for, what fails, and why, measured with the DevTools tools where a number decides it.
+5. Every report ends with three lists: skills invoked (through the Skill tool), skills only read, and skills available but unused.
+   Hugin checks the first list against the worker's lines in `~/.local/state/claude-skill-calls.tsv`.
 
 ## What every app gets
 

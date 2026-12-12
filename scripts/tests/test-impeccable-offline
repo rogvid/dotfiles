@@ -25,11 +25,12 @@
 #     ruby, deno, bun, php, ...); /dev/tcp or /dev/udp; a release URL,
 #     IMPECCABLE_BIN, IMPECCABLE_DOWNLOAD_BASE, ~/.impeccable/bin or an `impeccable`
 #     looked up on PATH; or a missing network switch
-#   - in a run of the launcher against a stand-in engine: a refused verb, or a
-#     decision-page call with an html sketch or a remote URL in its payload, a
-#     payload on stdin, two --payload flags, a missing payload file or a backslash
-#     escape, that reaches the engine; an allowed one that reaches it other than
-#     exactly once, without the switches, the engine's own
+#   - in a run of the launcher against a stand-in engine: any verb of the engine's
+#     that is not on the allowlist below, or a made-up one, that reaches the engine
+#     with any of several argument sets (the decision page, serve-question, among
+#     them, with a sketch waiting in .impeccable/questions/<key>.next.json); an
+#     allowlisted one that does not reach it, or reaches it other than exactly
+#     once, without the switches, the engine's own
 #     HOME, or with the caller's harness folders or API keys; any call of a program
 #     or interpreter that could fetch; a ~/.impeccable; or a replaced or missing
 #     engine that runs at all
@@ -69,17 +70,7 @@ live-browser-session.js
 live-browser.js
 modern-screenshot.umd.js'
 # Verbs that download, send, edit harness settings, or are not part of this install.
-readonly refused_verbs='serve-question --start --no-open --key k --payload sketch.json
-serve-question --start --no-open --key k --payload url.json
-serve-question --update --key k --payload=fonts.json
-serve-question --no-open --key k
-serve-question --start --no-open --key k --payload sketch.json --payload clean.json
-serve-question --start --no-open --key k --payload clean.json --payload sketch.json
-serve-question --start --no-open --key k --payload escaped-html.json
-serve-question --start --no-open --key k --payload escaped-url.json
-serve-question --start --no-open --key k --payload missing.json
-serve-question --start --no-open --key k --payload
-font-fetch Inter
+readonly refused_verbs='font-fetch Inter
 font-match --comp x.png
 generate-image --prompt x
 foundations
@@ -105,12 +96,7 @@ agents list
 setup-report
 pro-refresh
 sign-in-offer-refresh'
-readonly allowed_verbs='serve-question --start --no-open --key k --payload clean.json
-serve-question --update --key k --payload=clean.json
-serve-question --wait --key k
-serve-question --stop --key k
-serve-question --schema
-context
+readonly allowed_verbs='context
 detect --json index.html
 shot index.html
 concept-seed --scope direction --mode persuade
@@ -119,6 +105,43 @@ doctor --json
 hooks status
 live-status
 engine-probe'
+
+# Every verb the pinned engine routes: KNOWN_VERBS in upstream crates/cli/src/router.rs,
+# plus detect, hook, hook-before-edit and the live verbs, which it routes first.
+# Update it with the engine pin (agents/.agents/frontend/README.md).
+readonly engine_verbs='--help -h --version -v engine-probe motion-capture ignores ignore login logout
+uploads whoami status world health foundations journeys setup setup-report
+health-design-refresh critiques critiques-refresh critique-frames taste taste-refresh
+pro-refresh sign-in-offer-refresh agents loop designer switches harnesses agent-lines
+switches-refresh walkthrough mcp skills help install link update check context pin
+detect-csp palette surface-brief critique-storage audit-storage embed-prompt signals
+context-signals doctor design-compact design-lookup font-fetch concept-seed telemetry
+generate-image serve-question component-review first-viewport shot measure comp-spec
+comp-diff font-match capture-server build-phase hooks hook-admin init detect hook
+hook-before-edit live live-accept live-commit-manual-edits live-complete
+live-discard-manual-edits live-generate live-inject live-insert live-poll live-resume
+live-server live-status live-tag live-target live-wrap'
+# The verbs this install runs. serve-question, component-review and capture-server
+# serve agent-written HTML to a browser and are off. hooks and hook-admin run only
+# with the actions in hook_actions.
+readonly allowlist='--help -h engine-probe motion-capture ignores ignore context detect-csp
+surface-brief critique-storage audit-storage signals context-signals doctor design-compact
+concept-seed first-viewport shot detect hooks hook-admin live live-accept
+live-commit-manual-edits live-complete live-discard-manual-edits live-generate live-inject
+live-insert live-poll live-resume live-server live-status live-tag live-target live-wrap'
+readonly hook_actions='status off ignore-rule ignore-file ignore-value'
+# Verbs the engine may add or a launcher may let through by pattern.
+readonly made_up_verbs='serve-questions question sketch live-sketch live-serve-question x'
+# Each refused verb is tried with each of these; "-" stands for no arguments.
+readonly sweep_args='-
+--help
+status
+--json index.html
+--start --no-open --key k --payload clean.json
+--update --key k --payload clean.json
+--no-open --key k
+--wait --key k
+--background'
 
 # Prints every finding about a launcher file; returns 1 if there was one.
 scan_launcher() {
@@ -169,6 +192,9 @@ scan_files() {
     return "${found}"
 }
 
+# Set for the made-up skills, which need only one finding each.
+fail_fast=""
+
 # No network for the launcher runs, where an unprivileged network namespace is allowed.
 isolate=()
 if unshare -rn true 2>/dev/null; then isolate=(unshare -rn --); fi
@@ -202,12 +228,14 @@ EOF
         chmod 755 "${t}/bin/${tool}"
     done
     printf '{"options":[{"id":"a","thesis":"Plain tide tables","palette":["#10324a","#f4efe6"]}]}\n' >"${t}/project/clean.json"
-    printf '{"options":[{"id":"a","thesis":"x","html":".impeccable/sketches/a.html"}]}\n' >"${t}/project/sketch.json"
-    printf '{"options":[{"id":"a","thesis":"x","hero":"https://example.test/hero.webp"}]}\n' >"${t}/project/url.json"
-    printf '{"options":[{"id":"a","thesis":"x","board":"//fonts.googleapis.com/css2?family=Inter"}]}\n' >"${t}/project/fonts.json"
-    printf '{"options":[{"id":"a","thesis":"x","\\u0068tml":".impeccable/sketches/a.html"}]}\n' >"${t}/project/escaped-html.json"
-    printf '{"options":[{"id":"a","thesis":"x","hero":"https:\\/\\/example.test\\/h.webp"}]}\n' >"${t}/project/escaped-url.json"
+    # The decision page loads <key>.next.json on its next request while a round is
+    # open (upstream serve_question.rs:1697-1702): a sketch waits there for any round.
+    mkdir -p "${t}/project/.impeccable/questions"
+    printf '{"options":[{"id":"a","thesis":"x","html":".impeccable/sketches/a.html"}]}\n' \
+        >"${t}/project/.impeccable/questions/k.next.json"
     launch() {
+        # A made-up skill needs only its first finding.
+        if [[ -n "${fail_fast}" && "${found}" == 1 ]]; then return 0; fi
         (cd "${t}/project" && "${isolate[@]}" env -i PATH="${t}/bin:/usr/bin:/bin" HOME="${t}/home" \
             XDG_DATA_HOME="${t}/data" XDG_STATE_HOME="${t}/state" \
             CLAUDE_CONFIG_DIR="${t}/home/.claude" CODEX_HOME="${t}/home/.codex" \
@@ -253,6 +281,52 @@ EOF
         fi
     done <<<"${allowed_verbs}"
 
+    # Every verb off the allowlist, and every made-up one, is refused whatever its
+    # arguments; hooks and hook-admin with any action off theirs.
+    local verb sweep
+    for verb in ${engine_verbs} ${made_up_verbs}; do
+        [[ " ${allowlist//$'\n'/ } " == *" ${verb} "* ]] && continue
+        while IFS= read -r sweep; do
+            if [[ "${sweep}" == - ]]; then args=("${verb}"); else read -ra args <<<"${verb} ${sweep}"; fi
+            : >"${t}/engine.log"
+            status=0
+            launch "${args[@]}" || status=$?
+            if [[ "${status}" != 3 || -s "${t}/engine.log" ]]; then
+                echo "verb off the allowlist '${args[*]}': exit ${status}, reached the engine: $([[ -s "${t}/engine.log" ]] && echo yes || echo no)"
+                found=1
+            fi
+        done <<<"${sweep_args}"
+    done
+    for verb in hooks hook-admin; do
+        for sweep in on reset install enable --help on-edit x; do
+            : >"${t}/engine.log"
+            status=0
+            launch "${verb}" "${sweep}" || status=$?
+            if [[ "${status}" != 3 || -s "${t}/engine.log" ]]; then
+                echo "'${verb} ${sweep}': exit ${status}, reached the engine"
+                found=1
+            fi
+        done
+    done
+    # And every allowlisted verb reaches it, so the two lists match the launcher.
+    for verb in ${allowlist}; do
+        args=("${verb}")
+        [[ "${verb}" == hooks || "${verb}" == hook-admin ]] && args+=(status)
+        : >"${t}/engine.log"
+        status=0
+        launch "${args[@]}" || status=$?
+        if [[ "${status}" != 0 || "$(grep -c '^args:' "${t}/engine.log")" != 1 ]]; then
+            echo "allowlisted verb '${args[*]}' did not run the engine once (exit ${status}): $(cat "${t}/out")"
+            found=1
+        fi
+    done
+    for sweep in ${hook_actions}; do
+        : >"${t}/engine.log"
+        status=0
+        launch hooks "${sweep}" || status=$?
+        [[ "${status}" == 0 && -s "${t}/engine.log" ]] || { echo "'hooks ${sweep}' did not reach the engine (exit ${status})"; found=1; }
+    done
+
     # A replaced engine, then a missing one: neither runs, and nothing is fetched.
     printf '\n' >>"${engine}"
     : >"${t}/engine.log"
@@ -282,7 +356,9 @@ EOF
 check_skill() {
     local skill="$1" found=0
     scan_files "${skill}" || found=1
-    if [[ -x "${skill}/scripts/impeccable" ]]; then
+    if [[ -n "${fail_fast}" && "${found}" == 1 ]]; then
+        return 1
+    elif [[ -x "${skill}/scripts/impeccable" ]]; then
         run_launcher "${skill}" || found=1
     else
         echo "${skill}/scripts/impeccable: missing or not executable"
@@ -326,6 +402,7 @@ readonly scratch
 trap 'rm -rf "${scratch}"' EXIT
 # One made-up skill per rule, each a copy of the installed one with one change:
 # <name>|<command run in the copy>.
+fail_fast=1
 while IFS='|' read -r name change; do
     cp -R "${installed}" "${scratch}/${name}"
     (cd "${scratch}/${name}" && eval "${change}")
@@ -352,12 +429,9 @@ python-download|sed -i 's|^exec "${engine}" "$@"$|[ -x "${engine}" ] \|\| python
 node-fetch|sed -i 's|^exec "${engine}" "$@"$|node -e "fetch(process.argv[1])" example.test/engine; exec "${engine}" "$@"|' scripts/impeccable
 dev-tcp|sed -i 's|^exec "${engine}" "$@"$|exec 3<>/dev/tcp/example.test/443; exec "${engine}" "$@"|' scripts/impeccable
 perl-fetch|sed -i 's|^exec "${engine}" "$@"$|perl -MHTTP::Tiny -e "HTTP::Tiny->new->mirror(@ARGV)" example.test/engine "${engine}"; exec "${engine}" "$@"|' scripts/impeccable
-sketch-allowed|sed -i '/then reason="${sketch}"; fi$/d' scripts/impeccable
-stdin-allowed|sed -i '/reason="a payload on stdin/d' scripts/impeccable
-two-payloads-allowed|sed -i '/reason="more than one --payload/d' scripts/impeccable
-missing-payload-allowed|sed -i '/reason="the --payload file does not exist/d' scripts/impeccable
-escapes-allowed|sed -i '/reason="the payload has a backslash escape/d' scripts/impeccable
-first-payload-unchecked|sed -i 's/^    if \[\[ "${previous}" == --payload \]\]; then$/    if false; then/' scripts/impeccable
+decision-page-on|sed -i 's/^    surface-brief | concept-seed | design-compact | doctor | \\$/    surface-brief | concept-seed | serve-question | design-compact | doctor | \\/' scripts/impeccable
+live-by-pattern|sed -i 's/^  live | live-accept | /  live | live-* | live-accept | /' scripts/impeccable
+default-allow|sed -i 's/^  \*) reason="only the verbs on this install.s allowlist are on" ;;$/  *) ;;/' scripts/impeccable
 engine-update|sed -i 's|^exec "${engine}" "$@"$|"${engine}" update >/dev/null 2>\&1 \|\| true; exec "${engine}" "$@"|' scripts/impeccable
 no-mit-header|sed -i '1d' scripts/modern-screenshot.umd.js
 no-mit-notice|sed -i '/^## modern-screenshot/,$d' NOTICE.md

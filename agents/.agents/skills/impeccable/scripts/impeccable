@@ -15,8 +15,8 @@
 #     never lands in ~/.impeccable, and no harness config dir is visible to it.
 #   - The browser is Playwright's headless shell, which has none of Chrome's own
 #     calls to Google.
-#   - Verbs that download, send, or edit harness settings are refused; see refuse().
-#     So is a decision-page payload with an html sketch or a remote URL.
+#   - Only the verbs on the allowlist below run. Verbs that download, send, edit
+#     harness settings or serve agent-written HTML (the decision page) are refused.
 #
 # How-to: ~/.agents/frontend/README.md, "Impeccable (trial)".
 set -euo pipefail
@@ -46,9 +46,11 @@ reason=""
 case "${verb}" in
   context | signals | context-signals | detect | detect-csp | ignores | ignore | \
     shot | first-viewport | motion-capture | critique-storage | audit-storage | \
-    surface-brief | concept-seed | serve-question | design-compact | doctor | \
+    surface-brief | concept-seed | design-compact | doctor | \
     engine-probe | --help | -h) ;;
-  live | live-*) ;;
+  live | live-accept | live-commit-manual-edits | live-complete | live-discard-manual-edits | \
+    live-generate | live-inject | live-insert | live-poll | live-resume | live-server | \
+    live-status | live-tag | live-target | live-wrap) ;;
   hooks | hook-admin)
     case "${action}" in
       status | off | ignore-rule | ignore-file | ignore-value) ;;
@@ -59,45 +61,15 @@ case "${verb}" in
   generate-image) reason="it sends prompts and images to api.openai.com" ;;
   foundations) reason="it fetches the project's live site and the package registry" ;;
   world) reason="it reads a world from the impeccable.style account service" ;;
-  build-phase | comp-spec | comp-diff | component-review | embed-prompt)
+  build-phase | comp-spec | comp-diff | embed-prompt)
     reason="the comp-led build path needs image generation, and its scaffold page links Google Fonts" ;;
+  serve-question | component-review | capture-server)
+    reason="it serves agent-written HTML to a browser, and the decision page lets a sketch load Google Fonts; present the choice with the structured question tool instead" ;;
   pin) reason="it writes shortcut skills into harness folders" ;;
   hook | hook-before-edit) reason="the design hook is not wired in this install" ;;
   "") reason="no verb given" ;;
-  *) reason="only the verbs the skill's local workflow needs are on" ;;
+  *) reason="only the verbs on this install's allowlist are on" ;;
 esac
-# The decision page serves a card's html sketch with a CSP that lets it load Google
-# Fonts, and hands remote image URLs to the browser as they are. A sketch counts
-# only once it is written after the round is served, so it cannot be checked here:
-# a payload that declares one, or names any remote URL, is refused instead. So that
-# the check sees what the engine reads, serving takes exactly one --payload file
-# (the engine reads the first, or stdin when there is none) with no backslash
-# escapes (JSON could spell "html" or a remote address with them); only --wait, --stop
-# and --schema run without one.
-if [[ "${verb}" == serve-question && -z "${reason}" ]]; then
-  payloads=()
-  control=""
-  previous=""
-  for arg in "${@:2}"; do
-    if [[ "${previous}" == --payload ]]; then
-      payloads+=("${arg}")
-      previous=""
-      continue
-    fi
-    case "${arg}" in
-      --payload=*) payloads+=("${arg#--payload=}") ;;
-      --wait | --stop | --schema) control=1 ;;
-    esac
-    previous="${arg}"
-  done
-  [[ "${previous}" != --payload ]] || payloads+=("")
-  sketch="a decision-page card may not declare an html sketch or a remote URL, because the page lets a sketch load Google Fonts and passes remote images to the browser; serve text, palette and wireframe cards, with local files only"
-  (( ${#payloads[@]} > 0 )) || [[ -n "${control}" ]] || reason="a payload on stdin cannot be checked; pass exactly one --payload <file>. ${sketch}"
-  (( ${#payloads[@]} <= 1 )) || reason="more than one --payload; pass exactly one. ${sketch}"
-  (( ${#payloads[@]} != 1 )) || [[ -f "${payloads[0]}" ]] || reason="the --payload file does not exist; write it first. ${sketch}"
-  if (( ${#payloads[@]} == 1 )) && [[ -f "${payloads[0]}" ]] && grep -qF '\' "${payloads[0]}"; then reason="the payload has a backslash escape, which could spell a sketch or a URL; write it without escapes. ${sketch}"; fi
-  if (( ${#payloads[@]} == 1 )) && [[ -f "${payloads[0]}" ]] && grep -qE '"html"[[:space:]]*:|"([a-zA-Z][a-zA-Z0-9+.-]*:)?//' "${payloads[0]}"; then reason="${sketch}"; fi
-fi
 [[ -z "${reason}" ]] || refuse "$@"
 
 case "$(uname -s)-$(uname -m)" in

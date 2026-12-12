@@ -48,9 +48,6 @@ case "${verb}" in
     shot | first-viewport | motion-capture | critique-storage | audit-storage | \
     surface-brief | concept-seed | design-compact | doctor | \
     engine-probe | --help | -h) ;;
-  live | live-accept | live-commit-manual-edits | live-complete | live-discard-manual-edits | \
-    live-generate | live-inject | live-insert | live-poll | live-resume | live-server | \
-    live-status | live-tag | live-target | live-wrap) ;;
   hooks | hook-admin)
     case "${action}" in
       status | off | ignore-rule | ignore-file | ignore-value) ;;
@@ -63,7 +60,7 @@ case "${verb}" in
   world) reason="it reads a world from the impeccable.style account service" ;;
   build-phase | comp-spec | comp-diff | embed-prompt)
     reason="the comp-led build path needs image generation, and its scaffold page links Google Fonts" ;;
-  serve-question | component-review | capture-server)
+  serve-question | component-review | capture-server | live | live-*)
     reason="it serves agent-written HTML to a browser, and the decision page lets a sketch load Google Fonts; present the choice with the structured question tool instead" ;;
   pin) reason="it writes shortcut skills into harness folders" ;;
   hook | hook-before-edit) reason="the design hook is not wired in this install" ;;

@@ -103,7 +103,6 @@ concept-seed --scope direction --mode persuade
 critique-storage slug index.html
 doctor --json
 hooks status
-live-status
 engine-probe'
 
 # Every verb the pinned engine routes: KNOWN_VERBS in upstream crates/cli/src/router.rs,
@@ -121,14 +120,12 @@ comp-diff font-match capture-server build-phase hooks hook-admin init detect hoo
 hook-before-edit live live-accept live-commit-manual-edits live-complete
 live-discard-manual-edits live-generate live-inject live-insert live-poll live-resume
 live-server live-status live-tag live-target live-wrap'
-# The verbs this install runs. serve-question, component-review and capture-server
-# serve agent-written HTML to a browser and are off. hooks and hook-admin run only
+# The verbs this install runs. serve-question, component-review, capture-server,
+# live and every live-* verb serve agent-written HTML to a browser and are off. hooks and hook-admin run only
 # with the actions in hook_actions.
 readonly allowlist='--help -h engine-probe motion-capture ignores ignore context detect-csp
 surface-brief critique-storage audit-storage signals context-signals doctor design-compact
-concept-seed first-viewport shot detect hooks hook-admin live live-accept
-live-commit-manual-edits live-complete live-discard-manual-edits live-generate live-inject
-live-insert live-poll live-resume live-server live-status live-tag live-target live-wrap'
+concept-seed first-viewport shot detect hooks hook-admin'
 readonly hook_actions='status off ignore-rule ignore-file ignore-value'
 # Verbs the engine may add or a launcher may let through by pattern.
 readonly made_up_verbs='serve-questions question sketch live-sketch live-serve-question x'
@@ -308,6 +305,16 @@ EOF
             fi
         done
     done
+    # The verbs that serve agent-written HTML say so, in the one line they share.
+    for verb in serve-question component-review capture-server live live-sketch ${engine_verbs}; do
+        [[ "${verb}" == serve-question || "${verb}" == component-review || "${verb}" == capture-server || "${verb}" == live* ]] || continue
+        status=0
+        launch "${verb}" || status=$?
+        if [[ "${status}" != 3 ]] || ! grep -qF "is off in this install: it serves agent-written HTML to a browser" "${t}/out"; then
+            echo "'${verb}' was not refused as serving agent-written HTML (exit ${status}): $(cat "${t}/out")"
+            found=1
+        fi
+    done
     # And every allowlisted verb reaches it, so the two lists match the launcher.
     for verb in ${allowlist}; do
         args=("${verb}")
@@ -430,7 +437,8 @@ node-fetch|sed -i 's|^exec "${engine}" "$@"$|node -e "fetch(process.argv[1])" ex
 dev-tcp|sed -i 's|^exec "${engine}" "$@"$|exec 3<>/dev/tcp/example.test/443; exec "${engine}" "$@"|' scripts/impeccable
 perl-fetch|sed -i 's|^exec "${engine}" "$@"$|perl -MHTTP::Tiny -e "HTTP::Tiny->new->mirror(@ARGV)" example.test/engine "${engine}"; exec "${engine}" "$@"|' scripts/impeccable
 decision-page-on|sed -i 's/^    surface-brief | concept-seed | design-compact | doctor | \\$/    surface-brief | concept-seed | serve-question | design-compact | doctor | \\/' scripts/impeccable
-live-by-pattern|sed -i 's/^  live | live-accept | /  live | live-* | live-accept | /' scripts/impeccable
+live-on|sed -i 's/^  hooks | hook-admin)$/  live | live-*) ;;\n  hooks | hook-admin)/' scripts/impeccable
+live-server-on|sed -i 's/^  hooks | hook-admin)$/  live-server) ;;\n  hooks | hook-admin)/' scripts/impeccable
 default-allow|sed -i 's/^  \*) reason="only the verbs on this install.s allowlist are on" ;;$/  *) ;;/' scripts/impeccable
 engine-update|sed -i 's|^exec "${engine}" "$@"$|"${engine}" update >/dev/null 2>\&1 \|\| true; exec "${engine}" "$@"|' scripts/impeccable
 no-mit-header|sed -i '1d' scripts/modern-screenshot.umd.js

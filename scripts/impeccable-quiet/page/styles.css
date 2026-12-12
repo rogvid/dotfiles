@@ -1,0 +1,6 @@
+body { font-family: Inter, system-ui, sans-serif; margin: 0; color: #333; background: #fff; }
+.hero { padding: 64px 24px; text-align: center; }
+.eyebrow { letter-spacing: .2em; font-size: 12px; color: #999; }
+.gradient { background: linear-gradient(90deg, #7c3aed, #ec4899); -webkit-background-clip: text; color: transparent; }
+.button { display: inline-block; padding: 12px 24px; border-radius: 9999px; background: #7c3aed; color: #fff; box-shadow: 0 0 24px #7c3aed; }
+.card { max-width: 480px; margin: 24px auto; padding: 24px; border-left: 4px solid #7c3aed; border-radius: 12px; }

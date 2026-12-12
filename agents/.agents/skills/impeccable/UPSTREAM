@@ -1,0 +1,5 @@
+https://github.com/pbakaus/impeccable.git fd00b34ef636a3b69b82e500b18370664dc9274e .claude/skills/impeccable
+Vendored by scripts/vendor-skill; update with: scripts/vendor-skill impeccable <commit-sha>
+Left out: scripts/impeccable.cmd scripts/data/font-index.json scripts/data/font-index-failures.json
+Ours, not upstream's: scripts/impeccable (the launcher) and SKILL.md's first paragraph; rewritten: the npx lines in reference/{init,doctor,hooks,routing}.md; added: modern-screenshot's MIT notice (first line of scripts/modern-screenshot.umd.js, section in NOTICE.md)
+From the repository root: LICENSE NOTICE.md

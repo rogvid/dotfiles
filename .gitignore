@@ -113,6 +113,8 @@ Thumbs.db
 !/agents/.agents/skills/ux-usability-foundations/**
 !/agents/.agents/skills/modern-web-guidance/
 !/agents/.agents/skills/modern-web-guidance/**
+!/agents/.agents/skills/impeccable/
+!/agents/.agents/skills/impeccable/**
 /agents/.agents/.skill-lock.json
 /television/.config/television/cable/*
 !/television/.config/television/cable/dirs.toml

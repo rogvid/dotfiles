@@ -28,10 +28,26 @@
 # first line, as CC BY 4.0 asks. The copy must pass scripts/tests/test-skill-offline
 # before it replaces the old one (agents/.agents/frontend/README.md,
 # "modern-web-guidance").
+#
+# impeccable keeps upstream's skill files but never its launcher: upstream's
+# scripts/impeccable downloads the engine into ~/.impeccable/bin at first use, and
+# scripts/impeccable.cmd is its Windows twin; scripts/data/ is a font catalog only a
+# refused verb reads. The launcher already in the target is
+# ours and is kept. SKILL.md gets a first paragraph saying what this install turns
+# off, and the few reference lines that tell the agent to run `npx impeccable` are
+# rewritten; each changed file says so in its first line, as Apache-2.0 asks. A file
+# under scripts/ that this script does not know stops the copy, and the copy must
+# pass scripts/tests/test-impeccable-offline before it replaces the old one
+# (agents/.agents/frontend/README.md, "Impeccable (trial)").
+# The bundled scripts/modern-screenshot.umd.js is qq15725's MIT library with no
+# notice of its own: it gets a first-line header, and its licence is appended to
+# NOTICE.md. The engine pin (scripts/VERSION and engine-checksums.txt) is copied to
+# agents/.agents/design-checkers/impeccable/, where impeccable-detect and
+# agent-setup read it, so removing the skill never takes the detector's pin along.
 set -euo pipefail
 
 usage() {
-  echo "usage: $0 <hallmark|gemini-frontend-design|ux-usability-foundations|modern-web-guidance> <40-character commit sha>" >&2
+  echo "usage: $0 <hallmark|gemini-frontend-design|ux-usability-foundations|modern-web-guidance|impeccable> <40-character commit sha>" >&2
   exit 2
 }
 
@@ -57,6 +73,12 @@ case "${skill}" in
     upstream="https://github.com/GoogleChrome/modern-web-guidance.git"
     path="skills/modern-web-guidance"
     guides_only="guides"
+    ;;
+  impeccable)
+    upstream="https://github.com/pbakaus/impeccable.git"
+    path=".claude/skills/impeccable"
+    # data/ is the font catalog only font-match reads, a verb our launcher refuses.
+    excluded=(scripts/impeccable.cmd scripts/data/font-index.json scripts/data/font-index-failures.json)
     ;;
   *) usage ;;
 esac
@@ -90,6 +112,96 @@ rewrite_guide_references() {
       $_ = "<!-- Changed from upstream by scripts/vendor-skill: " . join(", and ", @changes) . ". -->\n$_" if @changes;
       ' "${file}"
   done < <(find "${root}/${guides}" -type f -name '*.md' -print0)
+}
+
+# The upstream files under scripts/ at the last vetted commit, less the excluded
+# ones (rm -f leaves a now-empty data/ folder, which is removed). Anything new there is
+# code nobody has read yet, so it stops the copy until it is read and added here.
+readonly impeccable_scripts="VERSION
+command-metadata.json
+engine-checksums.txt
+impeccable
+live-browser-dom.js
+live-browser-ignores.js
+live-browser-session.js
+live-browser.js
+modern-screenshot.umd.js"
+
+# SKILL.md's first paragraph in our copy: what this install turns off.
+readonly impeccable_notice='**This install is a dotfiles trial, changed from upstream.** `scripts/impeccable` is our own launcher, not upstream'"'"'s: it runs only the engine agent-setup installed, checked by sha256, with Impeccable'"'"'s telemetry, update check, sign-in offer and account sync off, and it keeps the engine'"'"'s files out of the home folder. It refuses the verbs that download or send (`font-fetch`, `font-match`, `generate-image`, `foundations`, `world`), the comp-led build tools (`build-phase`, `comp-spec`, `comp-diff`, `component-review`, `embed-prompt`), and the ones that edit harness settings (`pin`, `hooks on`, `hooks reset`). When a reference asks for one of these, say in one line that it is off in this install and continue without it. The decision page (`serve-question`) and the other verbs that serve agent-written HTML (`component-review`, `capture-server`, and live mode: `live` and every `live-*` verb) are off too: where a reference says to serve a decision page or write a sketch, ask the same question with the structured question tool instead, and where it says to start live mode, say it is off and make the change in the code. Never run Impeccable'"'"'s npm package or any other package runner, and never fetch the engine. Directions come from the local seed (`source: degraded`), never from the catalog service.'
+
+# modern-screenshot's notice: the first line of its minified file, and its MIT
+# licence (github.com/qq15725/modern-screenshot, LICENSE) appended to NOTICE.md.
+readonly modern_screenshot_header='/*! modern-screenshot, github.com/qq15725/modern-screenshot | MIT License | Copyright (c) 2021-present wxm | full licence in NOTICE.md, "modern-screenshot" */'
+readonly modern_screenshot_notice='
+## modern-screenshot (added by dotfiles scripts/vendor-skill)
+
+`scripts/modern-screenshot.umd.js` is the minified build of qq15725'"'"'s `modern-screenshot`, used unmodified apart from a first-line notice.
+
+**Original work:** https://github.com/qq15725/modern-screenshot
+**Original license:** MIT
+
+The MIT License (MIT)
+
+Copyright (c) 2021-present wxm
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.'
+
+# Upstream's skill with our launcher, our first paragraph in SKILL.md, and the
+# `npx impeccable` lines rewritten. Each replacement must match exactly once.
+prepare_impeccable() {
+  local copy="$1" ours="$2" found
+  rmdir "${copy}/scripts/data" 2>/dev/null || true
+  found="$(cd "${copy}/scripts" && find . ! -type d | sed 's|^\./||' | sort)"
+  if [[ "${found}" != "$(sort <<<"${impeccable_scripts}")" ]]; then
+    echo "upstream scripts/ differs from the files this script knows; read the new ones, then update impeccable_scripts:" >&2
+    diff <(sort <<<"${impeccable_scripts}") <(printf '%s\n' "${found}") >&2 || true
+    exit 1
+  fi
+  [[ -f "${ours}/scripts/impeccable" ]] || { echo "no launcher of our own in ${ours}/scripts/impeccable" >&2; exit 1; }
+  cp "${ours}/scripts/impeccable" "${copy}/scripts/impeccable"
+  chmod 755 "${copy}/scripts/impeccable"
+  rewrite_once "${copy}/reference/init.md" \
+    '**Your first message opens with the sign-in when it'"'"'s missing.** If `impeccable context` printed `ACCOUNT: not signed in`, the first line of your first message to the person, before any question, structured or plain-chat, is: "Run `npx impeccable login` to keep your critiques and audits in your Impeccable account. It'"'"'s free, and creates the account if you'"'"'re new." Say it once per init. Signed in, say nothing about it.' \
+    '**Sign-in is not offered in this install.** Say nothing about an Impeccable account.' \
+    "the sign-in line names no account and no package"
+  rewrite_once "${copy}/reference/doctor.md" \
+    'and `npx impeccable update` fixes it, or the harness'"'"'s plugin manager for a plugin install.' \
+    'and this install is updated by its owner in the dotfiles repository, never by the agent.' \
+    "updates come from the owner, not from a package runner"
+  rewrite_once "${copy}/reference/hooks.md" \
+    'tell the user to run `npx impeccable install` and then `hermes plugins enable impeccable-design-hook` instead.' \
+    'tell the user the design hook is not available in this install.' \
+    "the Hermes hook line names no package to install"
+  rewrite_once "${copy}/reference/routing.md" \
+    '(the bundled detector over local files: no network, no npx;' \
+    '(the bundled detector over local files: no network, no package runner;' \
+    "the detector line names no package runner"
+  OURS="${impeccable_notice}" perl -0777 -pi -e '
+    s{\A(---\n.*?\n---\n)}{$1\n$ENV{OURS}\n}s or die "no frontmatter in $ARGV\n";
+  ' "${copy}/SKILL.md"
+  local bundle="${copy}/scripts/modern-screenshot.umd.js"
+  if head -c 512 "${bundle}" | grep -qiE 'licen[cs]e|copyright'; then
+    echo "${bundle#"${copy}/"} now starts with a notice of its own; check it, then teach this script to keep it" >&2
+    exit 1
+  fi
+  { printf '%s\n' "${modern_screenshot_header}"; cat "${bundle}"; } >"${bundle}.new"
+  mv "${bundle}.new" "${bundle}"
+}
+
+# Replace one exact passage in a file and say so in the file's first line.
+rewrite_once() {
+  local file="$1" old="$2" new="$3" what="$4"
+  OLD="${old}" NEW="${new}" WHAT="${what}" perl -0777 -pi -e '
+    my $count = () = /\Q$ENV{OLD}\E/g;
+    $count == 1 or die "expected the passage to rewrite once in $ARGV, found it $count times: $ENV{OLD}\n";
+    s/\Q$ENV{OLD}\E/$ENV{NEW}/;
+    $_ = "<!-- Changed from upstream by scripts/vendor-skill: $ENV{WHAT}. -->\n$_";
+  ' "${file}"
 }
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
@@ -130,9 +242,13 @@ if [[ -n "${guides_only}" ]]; then
     || { echo "the copy fails scripts/tests/test-skill-offline; ${target} is unchanged" >&2; exit 1; }
 fi
 
+if [[ "${skill}" == impeccable ]]; then
+  prepare_impeccable "${work}/${path}" "${target}"
+fi
+
 copied=()
 if [[ ! -e "${work}/${path}/LICENSE" ]]; then
-  for file in LICENSE NOTICE; do
+  for file in LICENSE NOTICE NOTICE.md; do
     if [[ -f "${work}/${file}" ]]; then
       cp "${work}/${file}" "${work}/${path}/${file}"
       copied+=("${file}")
@@ -141,13 +257,36 @@ if [[ ! -e "${work}/${path}/LICENSE" ]]; then
   [[ -e "${work}/${path}/LICENSE" ]] || { echo "no LICENSE in ${path} or at the repository root" >&2; exit 1; }
 fi
 
+if [[ "${skill}" == impeccable ]]; then
+  [[ -f "${work}/${path}/NOTICE.md" ]] || { echo "upstream ships no NOTICE.md to add modern-screenshot's licence to" >&2; exit 1; }
+  if grep -q 'modern-screenshot' "${work}/${path}/NOTICE.md"; then
+    echo "upstream's NOTICE.md now names modern-screenshot; check it, then teach this script to keep it" >&2
+    exit 1
+  fi
+  printf '%s\n' "${modern_screenshot_notice}" >>"${work}/${path}/NOTICE.md"
+  "${repo}/scripts/tests/test-impeccable-offline" "${work}/${path}" >&2 \
+    || { echo "the copy fails scripts/tests/test-impeccable-offline; ${target} is unchanged" >&2; exit 1; }
+fi
+
 rm -rf "${target}"
 cp -R "${work}/${path}" "${target}"
+if [[ "${skill}" == impeccable ]]; then
+  pin="${repo}/agents/.agents/design-checkers/impeccable"
+  mkdir -p "${pin}"
+  cp "${target}/scripts/VERSION" "${target}/scripts/engine-checksums.txt" "${pin}/"
+  {
+    echo "${upstream} ${commit} ${path}/scripts/{VERSION,engine-checksums.txt}"
+    echo "Only these two files are kept: the engine version that commit pins and the sha256 of each engine binary."
+    echo "impeccable-detect --install downloads that version's binary and refuses it unless its sha256 matches."
+    echo "scripts/vendor-skill impeccable <commit-sha> copies them here from the vendored skill, so both run the same engine."
+  } >"${pin}/UPSTREAM"
+fi
 {
   echo "${upstream} ${commit} ${path}"
   echo "Vendored by scripts/vendor-skill; update with: scripts/vendor-skill ${skill} <commit-sha>"
   if (( ${#excluded[@]} )); then echo "Left out: ${excluded[*]}"; fi
   if [[ -n "${guides_only}" ]]; then echo "Copied: ${guides_only}/ only; SKILL.md and NOTICE are our own, not upstream's"; fi
+  if [[ "${skill}" == impeccable ]]; then echo "Ours, not upstream's: scripts/impeccable (the launcher) and SKILL.md's first paragraph; rewritten: the npx lines in reference/{init,doctor,hooks,routing}.md; added: modern-screenshot's MIT notice (first line of scripts/modern-screenshot.umd.js, section in NOTICE.md)"; fi
   if (( ${#copied[@]} )); then echo "From the repository root: ${copied[*]}"; fi
 } >"${target}/UPSTREAM"
 echo "vendored ${skill} ${commit} into ${target}"

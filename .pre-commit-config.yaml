@@ -18,6 +18,8 @@ repos:
       # A committed key or dump is usually also a surprisingly large file.
       - id: check-added-large-files
         args: [--maxkb=512]
+        # Impeccable's in-page live-mode script, 567 KB, vendored as upstream ships it.
+        exclude: ^agents/\.agents/skills/impeccable/scripts/live-browser\.js$
       - id: check-merge-conflict
       - id: check-case-conflict
       - id: check-symlinks
@@ -102,7 +104,7 @@ repos:
         entry: scripts/tests/test-agent-setup
         language: system
         pass_filenames: false
-        files: ^(scripts/(\.local/bin/(agent-setup|agent-question-gate|agent-orchestrator|hallmark-sloplint|impeccable-detect|chrome-devtools-mcp-pinned)|tests/test-agent-setup)|agents/\.agents/(design-checkers|frontend|skills/(gemini-frontend-design|ux-usability-foundations|modern-web-guidance))/.*)$
+        files: ^(scripts/(\.local/bin/(agent-setup|agent-question-gate|agent-orchestrator|hallmark-sloplint|impeccable-detect|chrome-devtools-mcp-pinned)|tests/test-agent-setup)|agents/\.agents/(design-checkers|frontend|skills/(gemini-frontend-design|ux-usability-foundations|modern-web-guidance|impeccable))/.*)$
 
       # A stand-in opencode that runs tmux, against a stand-in user server.
       - id: opencode-free-tests
@@ -127,6 +129,15 @@ repos:
         language: system
         pass_filenames: false
         files: ^(scripts/(vendor-skill|tests/test-skill-offline|tests/fixtures/modern-web-guidance-upstream/.*)|agents/\.agents/skills/modern-web-guidance/.*)$
+
+      # The Impeccable trial skill: no way to fetch the engine, its network switches
+      # off, and no refused verb reaching it.
+      - id: impeccable-offline-tests
+        name: impeccable-offline tests
+        entry: scripts/tests/test-impeccable-offline
+        language: system
+        pass_filenames: false
+        files: ^(scripts/(vendor-skill|tests/test-impeccable-offline|tests/fixtures/impeccable-upstream/.*)|agents/\.agents/skills/impeccable/.*)$
 
       - id: ztp-tests
         name: ztp tests

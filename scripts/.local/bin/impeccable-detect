@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Run Impeccable's local `detect` checker (github.com/pbakaus/impeccable, Apache 2.0)
-# from the engine version commit fd00b34 pins, with telemetry off. Impeccable is not
-# installed as a skill: this runs only the checker, never its other verbs.
+# from the engine version commit fd00b34 pins, with telemetry off. This runs only the
+# checker, never the engine's other verbs. The pin is its own, in
+# agents/.agents/design-checkers/impeccable/, so it works with or without the
+# Impeccable trial skill, whose launcher runs the same engine (scripts/vendor-skill
+# keeps the two pins equal).
 #
 #   impeccable-detect --install      download the engine, refuse it unless its sha256
 #                                    matches the pinned engine-checksums.txt

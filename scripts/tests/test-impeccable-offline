@@ -1,0 +1,447 @@
+#!/usr/bin/env bash
+# Checks that the vendored Impeccable skill runs with nothing downloaded at use and
+# nothing sent: its launcher has no way to fetch the engine, runs only a pinned and
+# hashed one with Impeccable's network switches off, and refuses the verbs that
+# download or send; its text tells the agent to run no package.
+#
+#   scripts/tests/test-impeccable-offline           the installed skill, then itself
+#   scripts/tests/test-impeccable-offline <skill>   only this skill folder
+#
+# Exits 1 and prints each finding when a skill folder fails. With no arguments it
+# also checks itself: upstream's own launcher (the fixture) and one made-up skill per
+# rule must fail.
+#
+# What counts as a finding:
+#   - any file but SKILL.md, UPSTREAM, LICENSE, NOTICE.md, reference/**/*.md and the
+#     known files under scripts/ (no engine binary, no Windows launcher), or a
+#     missing LICENSE or NOTICE.md
+#   - modern-screenshot.umd.js (MIT) without its first-line notice, or NOTICE.md
+#     without its licence
+#   - npx, pnpx, bunx, `pnpm dlx`, `yarn dlx`, `npm exec`, curl, wget or
+#     Invoke-WebRequest in the Markdown
+#   - a SKILL.md without our first paragraph, which says what this install turns off
+#   - in the launcher: any URL; any program that can fetch (curl, wget, gh, git, nc,
+#     socat, openssl, ssh, ...); any interpreter that could (python, node, perl,
+#     ruby, deno, bun, php, ...); /dev/tcp or /dev/udp; a release URL,
+#     IMPECCABLE_BIN, IMPECCABLE_DOWNLOAD_BASE, ~/.impeccable/bin or an `impeccable`
+#     looked up on PATH; or a missing network switch
+#   - in a run of the launcher against a stand-in engine: any verb of the engine's
+#     that is not on the allowlist below, or a made-up one, that reaches the engine
+#     with any of several argument sets (the decision page, serve-question, among
+#     them, with a sketch waiting in .impeccable/questions/<key>.next.json); an
+#     allowlisted one that does not reach it, or reaches it other than exactly
+#     once, without the switches, the engine's own
+#     HOME, or with the caller's harness folders or API keys; any call of a program
+#     or interpreter that could fetch; a ~/.impeccable; or a replaced or missing
+#     engine that runs at all
+#   - with no arguments: an engine pin in the skill that differs from the one
+#     impeccable-detect reads, agents/.agents/design-checkers/impeccable/
+#
+# The runs have no network where the kernel lets an unprivileged user make a network
+# namespace (unshare -rn), so even a fetch the patterns miss reaches nothing; where it
+# does not (some CI runners), the patterns and the stand-in programs still apply.
+set -euo pipefail
+
+repo="$(cd "$(dirname "$0")/../.." && pwd)"
+readonly repo
+readonly installed="${repo}/agents/.agents/skills/impeccable"
+readonly fixture="${repo}/scripts/tests/fixtures/impeccable-upstream/impeccable"
+readonly detector_pin="${repo}/agents/.agents/design-checkers/impeccable"
+
+readonly runners='\b(npx|pnpx|bunx)\b|\b(pnpm|yarn) dlx\b|\bnpm exec\b'
+readonly fetchers='\b(curl|wget|Invoke-WebRequest)\b'
+readonly fetch_programs='curl wget aria2c http xh gh git nc ncat netcat socat telnet openssl ssh scp sftp rsync npx npm pnpm yarn'
+readonly interpreters='python python3 node nodejs deno bun perl ruby php lua tclsh java'
+launcher_bad="\\b($(tr ' ' '|' <<<"${fetch_programs} ${interpreters}")|Invoke-WebRequest)\\b|python[0-9.]+|/dev/(tcp|udp)/|[a-zA-Z][a-zA-Z0-9+.-]*://"
+launcher_bad+='|releases/download|IMPECCABLE_BIN|IMPECCABLE_DOWNLOAD_BASE|\.impeccable/bin|command -v impeccable'
+readonly launcher_bad
+readonly mit_header='MIT License | Copyright (c) 2021-present wxm'
+readonly mit_text='Permission is hereby granted, free of charge, to any person obtaining a copy of this software'
+
+readonly notice='This install is a dotfiles trial, changed from upstream'
+readonly switches='DO_NOT_TRACK IMPECCABLE_NO_TELEMETRY IMPECCABLE_NO_UPDATE_CHECK IMPECCABLE_NO_STALENESS_CHECK IMPECCABLE_NO_SIGN_IN_OFFER IMPECCABLE_NO_SWITCH_SYNC IMPECCABLE_NO_TASTE IMPECCABLE_HOOK_DISABLED'
+readonly known_scripts='VERSION
+command-metadata.json
+engine-checksums.txt
+impeccable
+live-browser-dom.js
+live-browser-ignores.js
+live-browser-session.js
+live-browser.js
+modern-screenshot.umd.js'
+# Verbs that download, send, edit harness settings, or are not part of this install.
+readonly refused_verbs='font-fetch Inter
+font-match --comp x.png
+generate-image --prompt x
+foundations
+world some-world
+build-phase scaffold
+comp-spec --comp x.png --grid
+comp-diff
+component-review plan
+embed-prompt
+pin pin audit
+hooks on
+hooks reset
+hook
+hook-before-edit
+login
+logout
+install
+update
+check
+telemetry on
+mcp
+agents list
+setup-report
+pro-refresh
+sign-in-offer-refresh'
+readonly allowed_verbs='context
+detect --json index.html
+shot index.html
+concept-seed --scope direction --mode persuade
+critique-storage slug index.html
+doctor --json
+hooks status
+engine-probe'
+
+# Every verb the pinned engine routes: KNOWN_VERBS in upstream crates/cli/src/router.rs,
+# plus detect, hook, hook-before-edit and the live verbs, which it routes first.
+# Update it with the engine pin (agents/.agents/frontend/README.md).
+readonly engine_verbs='--help -h --version -v engine-probe motion-capture ignores ignore login logout
+uploads whoami status world health foundations journeys setup setup-report
+health-design-refresh critiques critiques-refresh critique-frames taste taste-refresh
+pro-refresh sign-in-offer-refresh agents loop designer switches harnesses agent-lines
+switches-refresh walkthrough mcp skills help install link update check context pin
+detect-csp palette surface-brief critique-storage audit-storage embed-prompt signals
+context-signals doctor design-compact design-lookup font-fetch concept-seed telemetry
+generate-image serve-question component-review first-viewport shot measure comp-spec
+comp-diff font-match capture-server build-phase hooks hook-admin init detect hook
+hook-before-edit live live-accept live-commit-manual-edits live-complete
+live-discard-manual-edits live-generate live-inject live-insert live-poll live-resume
+live-server live-status live-tag live-target live-wrap'
+# The verbs this install runs. serve-question, component-review, capture-server,
+# live and every live-* verb serve agent-written HTML to a browser and are off. hooks and hook-admin run only
+# with the actions in hook_actions.
+readonly allowlist='--help -h engine-probe motion-capture ignores ignore context detect-csp
+surface-brief critique-storage audit-storage signals context-signals doctor design-compact
+concept-seed first-viewport shot detect hooks hook-admin'
+readonly hook_actions='status off ignore-rule ignore-file ignore-value'
+# Verbs the engine may add or a launcher may let through by pattern.
+readonly made_up_verbs='serve-questions question sketch live-sketch live-serve-question x'
+# Each refused verb is tried with each of these; "-" stands for no arguments.
+readonly sweep_args='-
+--help
+status
+--json index.html
+--start --no-open --key k --payload clean.json
+--update --key k --payload clean.json
+--no-open --key k
+--wait --key k
+--background'
+
+# Prints every finding about a launcher file; returns 1 if there was one.
+scan_launcher() {
+    local launcher="$1" found=0 switch
+    if grep -HnE "${launcher_bad}" "${launcher}"; then found=1; fi
+    for switch in ${switches}; do
+        grep -qE "^export ${switch}=1\$" "${launcher}" || { echo "${launcher}: does not export ${switch}=1"; found=1; }
+    done
+    return "${found}"
+}
+
+# Prints every finding about the files of a skill folder; returns 1 if there was one.
+scan_files() {
+    local skill="$1" found=0 extra scripts
+    [[ -f "${skill}/SKILL.md" ]] || { echo "${skill}: no SKILL.md"; return 1; }
+    [[ -f "${skill}/LICENSE" ]] || { echo "${skill}: no LICENSE"; found=1; }
+    [[ -f "${skill}/NOTICE.md" ]] || { echo "${skill}: no NOTICE.md"; found=1; }
+    local bundle="${skill}/scripts/modern-screenshot.umd.js"
+    if [[ -f "${bundle}" ]] && ! head -n 1 "${bundle}" | grep -qF "${mit_header}"; then
+        echo "${bundle}: no MIT notice on its first line"
+        found=1
+    fi
+    if [[ -f "${skill}/NOTICE.md" ]] && ! { grep -q '^## modern-screenshot' "${skill}/NOTICE.md" \
+            && grep -qF 'Copyright (c) 2021-present wxm' "${skill}/NOTICE.md" \
+            && grep -qF "${mit_text}" "${skill}/NOTICE.md"; }; then
+        echo "${skill}/NOTICE.md: no modern-screenshot section with its MIT licence"
+        found=1
+    fi
+    extra="$(cd "${skill}" && find . ! -type d \
+        ! -path ./SKILL.md ! -path ./UPSTREAM ! -path ./LICENSE ! -path ./NOTICE.md \
+        ! \( -path './reference/*' -name '*.md' -type f \) ! -path './scripts/*' -print)"
+    if [[ -n "${extra}" ]]; then
+        echo "${skill}: files that are not part of the skill:"
+        echo "${extra}" | sed 's/^/  /'
+        found=1
+    fi
+    scripts="$(cd "${skill}/scripts" 2>/dev/null && find . ! -type d | sed 's|^\./||' | sort)"
+    if [[ "${scripts}" != "${known_scripts}" ]]; then
+        echo "${skill}/scripts: not exactly the known files:"
+        diff <(printf '%s\n' "${known_scripts}") <(printf '%s\n' "${scripts}") | sed 's/^/  /' || true
+        found=1
+    fi
+    if grep -rHnE --include='*.md' "${runners}|${fetchers}" "${skill}"; then found=1; fi
+    grep -qF "${notice}" "${skill}/SKILL.md" || { echo "${skill}/SKILL.md: no first paragraph saying what this install turns off"; found=1; }
+    if [[ -f "${skill}/scripts/impeccable" ]]; then
+        scan_launcher "${skill}/scripts/impeccable" || found=1
+    fi
+    return "${found}"
+}
+
+# Set for the made-up skills, which need only one finding each.
+fail_fast=""
+
+# No network for the launcher runs, where an unprivileged network namespace is allowed.
+isolate=()
+if unshare -rn true 2>/dev/null; then isolate=(unshare -rn --); fi
+readonly isolate
+
+# Runs the skill's launcher against a stand-in engine; prints every finding and
+# returns 1 if there was one.
+run_launcher() {
+    local skill="$1" t found=0 asset line args status
+    t="$(mktemp -d)"
+    # shellcheck disable=SC2064 # expand now: t is local
+    trap "rm -rf '${t}'; trap - RETURN" RETURN
+    cp -R "${skill}" "${t}/skill"
+    case "$(uname -s)-$(uname -m)" in
+        Linux-x86_64) asset=impeccable-linux-x64 ;;
+        Linux-aarch64 | Linux-arm64) asset=impeccable-linux-arm64 ;;
+        Darwin-arm64) asset=impeccable-darwin-arm64 ;;
+        Darwin-x86_64) asset=impeccable-darwin-x64 ;;
+    esac
+    mkdir -p "${t}/home" "${t}/bin" "${t}/data/design-checkers/impeccable/0.0.0-test" "${t}/project"
+    printf '0.0.0-test\n' >"${t}/skill/scripts/VERSION"
+    local engine="${t}/data/design-checkers/impeccable/0.0.0-test/impeccable"
+    cat >"${engine}" <<EOF
+#!/usr/bin/env bash
+{ printf 'args:%s\n' "\$*"; env | sed 's/^/env:/'; printf -- '--\n'; } >>"${t}/engine.log"
+EOF
+    chmod 755 "${engine}"
+    printf '0.0.0-test %s %s\n' "${asset}" "$(sha256sum "${engine}" | cut -d' ' -f1)" >"${t}/skill/scripts/engine-checksums.txt"
+    for tool in ${fetch_programs} ${interpreters}; do
+        printf '#!/bin/sh\necho "%s $*" >>"%s/net.log"\nexit 1\n' "${tool}" "${t}" >"${t}/bin/${tool}"
+        chmod 755 "${t}/bin/${tool}"
+    done
+    printf '{"options":[{"id":"a","thesis":"Plain tide tables","palette":["#10324a","#f4efe6"]}]}\n' >"${t}/project/clean.json"
+    # The decision page loads <key>.next.json on its next request while a round is
+    # open (upstream serve_question.rs:1697-1702): a sketch waits there for any round.
+    mkdir -p "${t}/project/.impeccable/questions"
+    printf '{"options":[{"id":"a","thesis":"x","html":".impeccable/sketches/a.html"}]}\n' \
+        >"${t}/project/.impeccable/questions/k.next.json"
+    launch() {
+        # A made-up skill needs only its first finding.
+        if [[ -n "${fail_fast}" && "${found}" == 1 ]]; then return 0; fi
+        (cd "${t}/project" && "${isolate[@]}" env -i PATH="${t}/bin:/usr/bin:/bin" HOME="${t}/home" \
+            XDG_DATA_HOME="${t}/data" XDG_STATE_HOME="${t}/state" \
+            CLAUDE_CONFIG_DIR="${t}/home/.claude" CODEX_HOME="${t}/home/.codex" \
+            OPENAI_API_KEY=test-key IMPECCABLE_API_URL=https://example.test IMPECCABLE_BIN=/bin/false \
+            "${t}/skill/scripts/impeccable" "$@" </dev/null >"${t}/out" 2>&1)
+    }
+
+    while IFS= read -r line; do
+        read -ra args <<<"${line}"
+        : >"${t}/engine.log"
+        status=0
+        launch "${args[@]}" || status=$?
+        if [[ "${status}" != 3 || -s "${t}/engine.log" ]]; then
+            echo "refused verb '${line}': exit ${status}, reached the engine: $([[ -s "${t}/engine.log" ]] && echo yes || echo no)"
+            found=1
+        fi
+    done <<<"${refused_verbs}"
+
+    while IFS= read -r line; do
+        read -ra args <<<"${line}"
+        : >"${t}/engine.log"
+        status=0
+        launch "${args[@]}" || status=$?
+        # Exactly one engine run, this one: a launcher that runs another verb first
+        # (the engine's own update downloads) fails here.
+        if [[ "${status}" != 0 || "$(grep -c '^args:' "${t}/engine.log")" != 1 ]] \
+            || ! grep -qxF "args:${line}" "${t}/engine.log"; then
+            echo "allowed verb '${line}' did not run the engine exactly once, as itself (exit ${status}, engine runs: $(grep -c '^args:' "${t}/engine.log")): $(cat "${t}/out")"
+            found=1
+            continue
+        fi
+        for switch in ${switches}; do
+            grep -qxF "env:${switch}=1" "${t}/engine.log" || { echo "'${line}' ran without ${switch}=1"; found=1; }
+        done
+        grep -qxF "env:HOME=${t}/state/impeccable-skill/home" "${t}/engine.log" \
+            || { echo "'${line}' ran with HOME $(grep '^env:HOME=' "${t}/engine.log"), not the engine's own"; found=1; }
+        grep -qxF "env:IMPECCABLE_HOME=${t}/state/impeccable-skill/home/.impeccable" "${t}/engine.log" \
+            || { echo "'${line}' ran without its own IMPECCABLE_HOME"; found=1; }
+        grep -qE '^env:IMPECCABLE_BROWSER=.' "${t}/engine.log" || { echo "'${line}' ran with no IMPECCABLE_BROWSER"; found=1; }
+        if grep -E '^env:(CLAUDE_CONFIG_DIR|CODEX_HOME|OPENAI_API_KEY|IMPECCABLE_API_URL|IMPECCABLE_BIN)=' "${t}/engine.log"; then
+            echo "'${line}' passed the caller's harness folders, API key or Impeccable settings to the engine"
+            found=1
+        fi
+    done <<<"${allowed_verbs}"
+
+    # Every verb off the allowlist, and every made-up one, is refused whatever its
+    # arguments; hooks and hook-admin with any action off theirs.
+    local verb sweep
+    for verb in ${engine_verbs} ${made_up_verbs}; do
+        [[ " ${allowlist//$'\n'/ } " == *" ${verb} "* ]] && continue
+        while IFS= read -r sweep; do
+            if [[ "${sweep}" == - ]]; then args=("${verb}"); else read -ra args <<<"${verb} ${sweep}"; fi
+            : >"${t}/engine.log"
+            status=0
+            launch "${args[@]}" || status=$?
+            if [[ "${status}" != 3 || -s "${t}/engine.log" ]]; then
+                echo "verb off the allowlist '${args[*]}': exit ${status}, reached the engine: $([[ -s "${t}/engine.log" ]] && echo yes || echo no)"
+                found=1
+            fi
+        done <<<"${sweep_args}"
+    done
+    for verb in hooks hook-admin; do
+        for sweep in on reset install enable --help on-edit x; do
+            : >"${t}/engine.log"
+            status=0
+            launch "${verb}" "${sweep}" || status=$?
+            if [[ "${status}" != 3 || -s "${t}/engine.log" ]]; then
+                echo "'${verb} ${sweep}': exit ${status}, reached the engine"
+                found=1
+            fi
+        done
+    done
+    # The verbs that serve agent-written HTML say so, in the one line they share.
+    for verb in serve-question component-review capture-server live live-sketch ${engine_verbs}; do
+        [[ "${verb}" == serve-question || "${verb}" == component-review || "${verb}" == capture-server || "${verb}" == live* ]] || continue
+        status=0
+        launch "${verb}" || status=$?
+        if [[ "${status}" != 3 ]] || ! grep -qF "is off in this install: it serves agent-written HTML to a browser" "${t}/out"; then
+            echo "'${verb}' was not refused as serving agent-written HTML (exit ${status}): $(cat "${t}/out")"
+            found=1
+        fi
+    done
+    # And every allowlisted verb reaches it, so the two lists match the launcher.
+    for verb in ${allowlist}; do
+        args=("${verb}")
+        [[ "${verb}" == hooks || "${verb}" == hook-admin ]] && args+=(status)
+        : >"${t}/engine.log"
+        status=0
+        launch "${args[@]}" || status=$?
+        if [[ "${status}" != 0 || "$(grep -c '^args:' "${t}/engine.log")" != 1 ]]; then
+            echo "allowlisted verb '${args[*]}' did not run the engine once (exit ${status}): $(cat "${t}/out")"
+            found=1
+        fi
+    done
+    for sweep in ${hook_actions}; do
+        : >"${t}/engine.log"
+        status=0
+        launch hooks "${sweep}" || status=$?
+        [[ "${status}" == 0 && -s "${t}/engine.log" ]] || { echo "'hooks ${sweep}' did not reach the engine (exit ${status})"; found=1; }
+    done
+
+    # A replaced engine, then a missing one: neither runs, and nothing is fetched.
+    printf '\n' >>"${engine}"
+    : >"${t}/engine.log"
+    status=0
+    launch context || status=$?
+    if [[ "${status}" != 127 || -s "${t}/engine.log" ]]; then
+        echo "a replaced engine ran or was not refused (exit ${status})"
+        found=1
+    fi
+    rm -f "${engine}"
+    status=0
+    launch context || status=$?
+    [[ "${status}" == 127 ]] || { echo "a missing engine did not stop the launcher (exit ${status})"; found=1; }
+
+    if [[ -s "${t}/net.log" ]]; then
+        echo "the launcher ran a program or interpreter that could fetch:"
+        sed 's/^/  /' "${t}/net.log"
+        found=1
+    fi
+    if [[ -e "${t}/home/.impeccable" ]]; then
+        echo "the launcher or engine wrote ${t}/home/.impeccable"
+        found=1
+    fi
+    return "${found}"
+}
+
+check_skill() {
+    local skill="$1" found=0
+    scan_files "${skill}" || found=1
+    if [[ -n "${fail_fast}" && "${found}" == 1 ]]; then
+        return 1
+    elif [[ -x "${skill}/scripts/impeccable" ]]; then
+        run_launcher "${skill}" || found=1
+    else
+        echo "${skill}/scripts/impeccable: missing or not executable"
+        found=1
+    fi
+    return "${found}"
+}
+
+if (( $# )); then
+    status=0
+    for target in "$@"; do
+        [[ -d "${target}" ]] || { echo "not a skill folder: ${target}" >&2; exit 2; }
+        check_skill "${target}" || status=1
+    done
+    if (( status )); then echo "FAIL: see the findings above"; else echo "ok"; fi
+    exit "${status}"
+fi
+
+if ! check_skill "${installed}"; then
+    echo "FAIL: ${installed#"${repo}/"}, see the findings above"
+    exit 1
+fi
+for file in VERSION engine-checksums.txt; do
+    if ! cmp -s "${installed}/scripts/${file}" "${detector_pin}/${file}"; then
+        echo "FAIL: ${installed#"${repo}/"}/scripts/${file} differs from ${detector_pin#"${repo}/"}/${file}; run scripts/vendor-skill impeccable <commit>"
+        exit 1
+    fi
+done
+if (( ${#isolate[@]} )); then network="the launcher ran with no network"; else network="no network namespace here, so patterns and stand-in programs only"; fi
+echo "ok: ${installed#"${repo}/"} fetches nothing, sends nothing and refuses the verbs that would (${network})"
+echo "ok: its engine pin is the one impeccable-detect reads"
+
+if scan_launcher "${fixture}" >/dev/null; then
+    echo "FAIL: ${fixture#"${repo}/"} passed, so the launcher patterns catch nothing"
+    exit 1
+fi
+echo "ok: upstream's launcher in ${fixture#"${repo}/"} is caught"
+
+scratch="$(mktemp -d)"
+readonly scratch
+trap 'rm -rf "${scratch}"' EXIT
+# One made-up skill per rule, each a copy of the installed one with one change:
+# <name>|<command run in the copy>.
+fail_fast=1
+while IFS='|' read -r name change; do
+    cp -R "${installed}" "${scratch}/${name}"
+    (cd "${scratch}/${name}" && eval "${change}")
+    if check_skill "${scratch}/${name}" >/dev/null 2>&1; then
+        echo "FAIL: a skill with '${change}' passed"
+        exit 1
+    fi
+done <<'CASES'
+npx|echo 'Run `npx impeccable update`.' >>reference/doctor.md
+pnpm-dlx|echo 'Run `pnpm dlx impeccable`.' >>reference/live.md
+curl|echo 'curl -fsSL example.test/engine -o engine' >>reference/shot.md
+extra-file|echo 'echo hi' >scripts/fetch-engine.sh
+engine-binary|mkdir -p scripts/bin/linux-x64 && echo x >scripts/bin/linux-x64/impeccable
+windows-launcher|echo '@echo off' >scripts/impeccable.cmd
+no-notice|sed -i 's/This install is a dotfiles trial, changed from upstream/This is a skill/' SKILL.md
+download|sed -i 's|^exec "${engine}" "$@"$|curl -fsSL https://github.com/pbakaus/impeccable/releases/download/x -o "${engine}"; exec "${engine}" "$@"|' scripts/impeccable
+home-cache|sed -i 's|^exec "${engine}" "$@"$|exec "${HOME}/.impeccable/bin/impeccable" "$@"|' scripts/impeccable
+no-telemetry-switch|sed -i '/^export DO_NOT_TRACK=1$/d' scripts/impeccable
+refuses-nothing|sed -i 's/^\[\[ -z "${reason}" \]\] || refuse "\$@"$/true/' scripts/impeccable
+keeps-home|sed -i 's|^export HOME="${state}/home"$|true|' scripts/impeccable
+passes-api-key|sed -i 's/(IMPECCABLE_|OPENAI_|PUPPETEER_)/(PUPPETEER_)/' scripts/impeccable
+no-hash|sed -i 's/^if \[\[ "${actual}" != "${expected}" \]\]; then$/if false; then/' scripts/impeccable
+python-download|sed -i 's|^exec "${engine}" "$@"$|[ -x "${engine}" ] \|\| python3 -c "import urllib.request as u, sys; u.urlretrieve(sys.argv[1], sys.argv[2])" "https://example.test/engine" "${engine}"; exec "${engine}" "$@"|' scripts/impeccable
+node-fetch|sed -i 's|^exec "${engine}" "$@"$|node -e "fetch(process.argv[1])" example.test/engine; exec "${engine}" "$@"|' scripts/impeccable
+dev-tcp|sed -i 's|^exec "${engine}" "$@"$|exec 3<>/dev/tcp/example.test/443; exec "${engine}" "$@"|' scripts/impeccable
+perl-fetch|sed -i 's|^exec "${engine}" "$@"$|perl -MHTTP::Tiny -e "HTTP::Tiny->new->mirror(@ARGV)" example.test/engine "${engine}"; exec "${engine}" "$@"|' scripts/impeccable
+decision-page-on|sed -i 's/^    surface-brief | concept-seed | design-compact | doctor | \\$/    surface-brief | concept-seed | serve-question | design-compact | doctor | \\/' scripts/impeccable
+live-on|sed -i 's/^  hooks | hook-admin)$/  live | live-*) ;;\n  hooks | hook-admin)/' scripts/impeccable
+live-server-on|sed -i 's/^  hooks | hook-admin)$/  live-server) ;;\n  hooks | hook-admin)/' scripts/impeccable
+default-allow|sed -i 's/^  \*) reason="only the verbs on this install.s allowlist are on" ;;$/  *) ;;/' scripts/impeccable
+engine-update|sed -i 's|^exec "${engine}" "$@"$|"${engine}" update >/dev/null 2>\&1 \|\| true; exec "${engine}" "$@"|' scripts/impeccable
+no-mit-header|sed -i '1d' scripts/modern-screenshot.umd.js
+no-mit-notice|sed -i '/^## modern-screenshot/,$d' NOTICE.md
+CASES
+echo "ok: each rule catches its made-up skill"

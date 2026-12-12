@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Prove that the Impeccable trial skill sends nothing and keeps out of the home
+# folder: run the verbs an agent runs on a small local page through the skill's own
+# launcher, as installed (~/.claude/skills/impeccable), and log every packet and file.
+#
+#   scripts/check-impeccable-quiet [out-dir]
+#
+# The run is unprivileged: a user and network namespace of the current user's own
+# (unshare), whose only way out is slirp4netns, with every packet leaving through it
+# logged by scripts/impeccable-quiet/sniff.py. HOME is a scratch folder, /tmp is
+# fresh, and the real home is read-only in there. No root, no container.
+#
+# Run it after every move of the pin (scripts/vendor-skill impeccable <commit>).
+# Needs the engine installed (impeccable-detect --install), Playwright's
+# chromium-headless-shell, slirp4netns, unshare, setpriv and python3.
+# Exits 0 only when nothing but the kernel's own IPv6 link-local and ARP packets left
+# the namespace, every verb exited as expected, and nothing was written outside the
+# project but the engine's own home (~/.local/state/impeccable-skill).
+set -euo pipefail
+
+repo="$(cd "$(dirname "$0")/.." && pwd)"
+readonly repo
+readonly here="${repo}/scripts/impeccable-quiet"
+for tool in slirp4netns unshare setpriv python3; do
+  command -v "${tool}" >/dev/null 2>&1 || { echo "check-impeccable-quiet: needs ${tool}" >&2; exit 2; }
+done
+browser="$({ find -L "${HOME}/.cache/ms-playwright" -maxdepth 3 \
+  -path '*/chromium_headless_shell-[0-9]*/chrome-headless-shell-linux64/chrome-headless-shell' \
+  -type f 2>/dev/null || true; } | sort -V | tail -n 1)"
+readonly browser
+[[ -n "${browser}" ]] || { echo "check-impeccable-quiet: no headless shell in ~/.cache/ms-playwright" >&2; exit 2; }
+
+run="$(realpath -m "${1:-$(mktemp -d)}")"
+readonly run
+mkdir -p "${run}"
+[[ -z "$(ls -A "${run}")" ]] || { echo "check-impeccable-quiet: ${run} is not empty" >&2; exit 2; }
+readonly out="${run}/out"
+mkdir -p "${out}" "${run}/home/.claude/skills" "${run}/project"
+# As agent-setup installs it: ~/.claude/skills/impeccable -> ~/.agents/skills/impeccable.
+ln -s "${repo}/agents/.agents" "${run}/home/.agents"
+ln -s ../../.agents/skills/impeccable "${run}/home/.claude/skills/impeccable"
+cp "${here}/page/index.html" "${here}/page/styles.css" "${here}/page/PRODUCT.md" "${run}/project/"
+echo "logs in ${out}"
+
+(
+  while [[ ! -s "${out}/ns.pid" ]]; do sleep 0.1; done
+  exec slirp4netns --configure --mtu=65520 --disable-host-loopback "$(cat "${out}/ns.pid")" tap0
+) >"${out}/slirp4netns.log" 2>&1 &
+slirp=$!
+status=0
+unshare --user --map-current-user --net --mount --keep-caps -- \
+  bash "${here}/inner.sh" "${run}" "${XDG_DATA_HOME:-${HOME}/.local/share}" "${browser}" || status=$?
+kill "${slirp}" 2>/dev/null || true
+[[ "${status}" == 0 ]] || { echo "FAIL: the run itself failed (${status}); see ${out}/run.log" >&2; exit 1; }
+
+failed=0
+# The kernel's own packets on tap0 coming up: ARP and IPv6 link-local multicast.
+others="$(grep '^# peer ' "${out}/network.log" \
+  | grep -vE '^# peer (ethertype-0x0806 -:0|ipproto-(0|58) \[ff02::[0-9a-f:]*\]:0) -$' || true)"
+if [[ -n "${others}" ]]; then
+  echo "FAIL: packets left the namespace for:"
+  echo "${others}" | sed 's/^# peer /  /'
+  failed=1
+else
+  echo "ok: nothing left the namespace but ARP and IPv6 link-local ($(grep '^# summary' "${out}/network.log"))"
+fi
+if grep -E '^=== (refused|unexpected) ' "${out}/verbs.log"; then
+  failed=1
+else
+  echo "ok: every verb exited as expected"
+fi
+stray="$(cd "${run}/home" && find . -path ./.agents -prune -o -path ./.claude/skills -prune \
+  -o -path './.local/state/impeccable-skill' -prune -o ! -type d -print)"
+if [[ -n "${stray}" || -s "${out}/tmp-files.txt" ]]; then
+  echo "FAIL: written outside the project and the engine's own home:"
+  [[ -z "${stray}" ]] || echo "${stray}" | sed 's|^\./|  ~/|'
+  sed 's|^|  |' "${out}/tmp-files.txt"
+  failed=1
+else
+  echo "ok: nothing written outside the project and ~/.local/state/impeccable-skill"
+fi
+echo "files the run wrote:"
+(cd "${run}" && find home/.local project -newer "${out}/.start" ! -type d -printf '  %p\n' 2>/dev/null \
+  | grep -v '/.cache/fontconfig/' || true)
+exit "${failed}"

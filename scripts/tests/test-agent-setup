@@ -63,6 +63,8 @@ readonly checkers="${XDG_DATA_HOME}/design-checkers"
 readonly frontend_kit="${XDG_DATA_HOME}/frontend-kit"
 # The skills frontend workers must invoke, as this repo vendors them.
 readonly frontend_skills=(gemini-frontend-design ux-usability-foundations modern-web-guidance)
+# Every skill this repo vendors: the frontend skills and the Impeccable trial skill.
+readonly vendored_skills=("${frontend_skills[@]}" impeccable)
 engine_version="$(tr -d '[:space:]' <"${DOTFILES}/agents/.agents/design-checkers/impeccable/VERSION")"
 readonly engine_version
 
@@ -71,12 +73,12 @@ for skill in agent-sidebar grilling; do
     printf -- '---\nname: %s\n---\n' "${skill}" >"${pool}/${skill}/SKILL.md"
 done
 mkdir -p "${pool}/not-a-skill"
-for skill in "${frontend_skills[@]}"; do
+for skill in "${vendored_skills[@]}"; do
     cp -R "${repo}/agents/.agents/skills/${skill}" "${pool}/"
 done
 git init -q "${DOTFILES}"
 git -C "${DOTFILES}" add agents/.agents/skills/agent-sidebar
-for skill in "${frontend_skills[@]}"; do
+for skill in "${vendored_skills[@]}"; do
     git -C "${DOTFILES}" add "agents/.agents/skills/${skill}"
 done
 
@@ -197,7 +199,7 @@ check "and the run says why it was skipped" contains "${out}" "skipped  ${claude
 check "a link to a removed pool skill is pruned" not test -L "${claude}/gone"
 check "an unrelated broken link is left alone" test -L "${claude}/elsewhere"
 check "Claude Code's synced dir is left alone" test -d "${work}/synced"
-for skill in "${frontend_skills[@]}"; do
+for skill in "${vendored_skills[@]}"; do
     check "the vendored ${skill} is linked into ~/.claude" links_to_pool "${claude}/${skill}" "${skill}"
     check "and into an account's config dir" links_to_pool "${work}/${skill}" "${skill}"
     check "and its SKILL.md names it" grep -q "^name: ${skill}\$" "${work}/${skill}/SKILL.md"
@@ -281,6 +283,44 @@ check "a real run reinstalls the DevTools server with npm ci, no install scripts
     same "$(cat "${net_runs}")" "npm ci --prefix ${frontend_kit} --ignore-scripts --no-audit --no-fund"
 check "and puts the pinned lockfile in place" \
     cmp -s "${DOTFILES}/agents/.agents/frontend/package-lock.json" "${frontend_kit}/package-lock.json"
+
+# --- the Impeccable trial removed -----------------------------------------------
+# Removing the trial skill, as agents/.agents/frontend/README.md says, takes nothing
+# the detector needs: its pin is in design-checkers/, agent-setup still finds the
+# engine and prunes the skill's links, and impeccable-detect, run from a repo with no
+# skill at all, still runs the engine its own pin names.
+rm -rf "${pool}/impeccable"
+git -C "${DOTFILES}" rm -q -r --cached agents/.agents/skills/impeccable
+out="$(agent-setup 2>&1)"
+check "with the trial removed, agent-setup still finds the pinned engine" \
+    contains "${out}" "present  impeccable engine ${engine_version}"
+check "and removes the skill's link from ~/.claude" not test -L "${claude}/impeccable"
+check "and from an account's config dir" not test -L "${work}/impeccable"
+removed="${scratch}/removed-trial"
+mkdir -p "${removed}/scripts/.local/bin" "${removed}/agents/.agents"
+cp "${repo}/scripts/.local/bin/impeccable-detect" "${removed}/scripts/.local/bin/"
+cp -R "${repo}/agents/.agents/design-checkers" "${removed}/agents/.agents/"
+check "the copy has no skills folder at all" not test -e "${removed}/agents/.agents/skills"
+# A stand-in engine under a test version, with its sha256 in the copy's own pin.
+removed_pin="${removed}/agents/.agents/design-checkers/impeccable"
+removed_engine="${scratch}/removed-data/design-checkers/impeccable/0.0.0-test/impeccable"
+mkdir -p "$(dirname "${removed_engine}")"
+printf '#!/bin/sh\necho "stand-in engine: $*"\n' >"${removed_engine}"
+chmod +x "${removed_engine}"
+case "$(uname -s)-$(uname -m)" in
+    Linux-x86_64) removed_asset=impeccable-linux-x64 ;;
+    Linux-aarch64 | Linux-arm64) removed_asset=impeccable-linux-arm64 ;;
+    Darwin-arm64) removed_asset=impeccable-darwin-arm64 ;;
+    Darwin-x86_64) removed_asset=impeccable-darwin-x64 ;;
+esac
+printf '0.0.0-test\n' >"${removed_pin}/VERSION"
+printf '0.0.0-test %s %s\n' "${removed_asset}" "$(sha256sum "${removed_engine}" | cut -d' ' -f1)" \
+    >"${removed_pin}/engine-checksums.txt"
+detect_status=0
+detect_out="$(XDG_DATA_HOME="${scratch}/removed-data" "${removed}/scripts/.local/bin/impeccable-detect" index.html 2>&1)" \
+    || detect_status=$?
+check "impeccable-detect runs its pinned engine with no skill in the repo" \
+    same "${detect_status}:${detect_out}" "0:stand-in engine: detect index.html"
 
 # --- the registered command ---------------------------------------------------
 registered="$(jq -r '.hooks.PreToolUse[] | select(.matcher == "AskUserQuestion") | .hooks[0].command' "${settings}")"

@@ -26,8 +26,10 @@
 #     IMPECCABLE_BIN, IMPECCABLE_DOWNLOAD_BASE, ~/.impeccable/bin or an `impeccable`
 #     looked up on PATH; or a missing network switch
 #   - in a run of the launcher against a stand-in engine: a refused verb, or a
-#     decision-page payload with an html sketch or a remote URL, that reaches the
-#     engine; an allowed one that reaches it without the switches, the engine's own
+#     decision-page call with an html sketch or a remote URL in its payload, a
+#     payload on stdin, two --payload flags, a missing payload file or a backslash
+#     escape, that reaches the engine; an allowed one that reaches it other than
+#     exactly once, without the switches, the engine's own
 #     HOME, or with the caller's harness folders or API keys; any call of a program
 #     or interpreter that could fetch; a ~/.impeccable; or a replaced or missing
 #     engine that runs at all
@@ -70,6 +72,13 @@ modern-screenshot.umd.js'
 readonly refused_verbs='serve-question --start --no-open --key k --payload sketch.json
 serve-question --start --no-open --key k --payload url.json
 serve-question --update --key k --payload=fonts.json
+serve-question --no-open --key k
+serve-question --start --no-open --key k --payload sketch.json --payload clean.json
+serve-question --start --no-open --key k --payload clean.json --payload sketch.json
+serve-question --start --no-open --key k --payload escaped-html.json
+serve-question --start --no-open --key k --payload escaped-url.json
+serve-question --start --no-open --key k --payload missing.json
+serve-question --start --no-open --key k --payload
 font-fetch Inter
 font-match --comp x.png
 generate-image --prompt x
@@ -97,6 +106,10 @@ setup-report
 pro-refresh
 sign-in-offer-refresh'
 readonly allowed_verbs='serve-question --start --no-open --key k --payload clean.json
+serve-question --update --key k --payload=clean.json
+serve-question --wait --key k
+serve-question --stop --key k
+serve-question --schema
 context
 detect --json index.html
 shot index.html
@@ -192,12 +205,14 @@ EOF
     printf '{"options":[{"id":"a","thesis":"x","html":".impeccable/sketches/a.html"}]}\n' >"${t}/project/sketch.json"
     printf '{"options":[{"id":"a","thesis":"x","hero":"https://example.test/hero.webp"}]}\n' >"${t}/project/url.json"
     printf '{"options":[{"id":"a","thesis":"x","board":"//fonts.googleapis.com/css2?family=Inter"}]}\n' >"${t}/project/fonts.json"
+    printf '{"options":[{"id":"a","thesis":"x","\\u0068tml":".impeccable/sketches/a.html"}]}\n' >"${t}/project/escaped-html.json"
+    printf '{"options":[{"id":"a","thesis":"x","hero":"https:\\/\\/example.test\\/h.webp"}]}\n' >"${t}/project/escaped-url.json"
     launch() {
         (cd "${t}/project" && "${isolate[@]}" env -i PATH="${t}/bin:/usr/bin:/bin" HOME="${t}/home" \
             XDG_DATA_HOME="${t}/data" XDG_STATE_HOME="${t}/state" \
             CLAUDE_CONFIG_DIR="${t}/home/.claude" CODEX_HOME="${t}/home/.codex" \
             OPENAI_API_KEY=test-key IMPECCABLE_API_URL=https://example.test IMPECCABLE_BIN=/bin/false \
-            "${t}/skill/scripts/impeccable" "$@" >"${t}/out" 2>&1)
+            "${t}/skill/scripts/impeccable" "$@" </dev/null >"${t}/out" 2>&1)
     }
 
     while IFS= read -r line; do
@@ -216,8 +231,11 @@ EOF
         : >"${t}/engine.log"
         status=0
         launch "${args[@]}" || status=$?
-        if [[ "${status}" != 0 ]] || ! grep -qxF "args:${line}" "${t}/engine.log"; then
-            echo "allowed verb '${line}' did not reach the engine (exit ${status}): $(cat "${t}/out")"
+        # Exactly one engine run, this one: a launcher that runs another verb first
+        # (the engine's own update downloads) fails here.
+        if [[ "${status}" != 0 || "$(grep -c '^args:' "${t}/engine.log")" != 1 ]] \
+            || ! grep -qxF "args:${line}" "${t}/engine.log"; then
+            echo "allowed verb '${line}' did not run the engine exactly once, as itself (exit ${status}, engine runs: $(grep -c '^args:' "${t}/engine.log")): $(cat "${t}/out")"
             found=1
             continue
         fi
@@ -334,7 +352,13 @@ python-download|sed -i 's|^exec "${engine}" "$@"$|[ -x "${engine}" ] \|\| python
 node-fetch|sed -i 's|^exec "${engine}" "$@"$|node -e "fetch(process.argv[1])" example.test/engine; exec "${engine}" "$@"|' scripts/impeccable
 dev-tcp|sed -i 's|^exec "${engine}" "$@"$|exec 3<>/dev/tcp/example.test/443; exec "${engine}" "$@"|' scripts/impeccable
 perl-fetch|sed -i 's|^exec "${engine}" "$@"$|perl -MHTTP::Tiny -e "HTTP::Tiny->new->mirror(@ARGV)" example.test/engine "${engine}"; exec "${engine}" "$@"|' scripts/impeccable
-sketch-allowed|sed -i 's/&& grep -qE .*"${payload}"; then$/\&\& false; then/' scripts/impeccable
+sketch-allowed|sed -i '/then reason="${sketch}"; fi$/d' scripts/impeccable
+stdin-allowed|sed -i '/reason="a payload on stdin/d' scripts/impeccable
+two-payloads-allowed|sed -i '/reason="more than one --payload/d' scripts/impeccable
+missing-payload-allowed|sed -i '/reason="the --payload file does not exist/d' scripts/impeccable
+escapes-allowed|sed -i '/reason="the payload has a backslash escape/d' scripts/impeccable
+first-payload-unchecked|sed -i 's/^    if \[\[ "${previous}" == --payload \]\]; then$/    if false; then/' scripts/impeccable
+engine-update|sed -i 's|^exec "${engine}" "$@"$|"${engine}" update >/dev/null 2>\&1 \|\| true; exec "${engine}" "$@"|' scripts/impeccable
 no-mit-header|sed -i '1d' scripts/modern-screenshot.umd.js
 no-mit-notice|sed -i '/^## modern-screenshot/,$d' NOTICE.md
 CASES

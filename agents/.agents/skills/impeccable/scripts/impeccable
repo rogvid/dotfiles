@@ -69,19 +69,34 @@ esac
 # The decision page serves a card's html sketch with a CSP that lets it load Google
 # Fonts, and hands remote image URLs to the browser as they are. A sketch counts
 # only once it is written after the round is served, so it cannot be checked here:
-# a payload that declares one, or names any remote URL, is refused instead.
+# a payload that declares one, or names any remote URL, is refused instead. So that
+# the check sees what the engine reads, serving takes exactly one --payload file
+# (the engine reads the first, or stdin when there is none) with no backslash
+# escapes (JSON could spell "html" or a remote address with them); only --wait, --stop
+# and --schema run without one.
 if [[ "${verb}" == serve-question && -z "${reason}" ]]; then
-  payload=""
+  payloads=()
+  control=""
   previous=""
-  for arg in "$@"; do
-    [[ "${previous}" == --payload ]] && payload="${arg}"
-    [[ "${arg}" == --payload=* ]] && payload="${arg#--payload=}"
+  for arg in "${@:2}"; do
+    if [[ "${previous}" == --payload ]]; then
+      payloads+=("${arg}")
+      previous=""
+      continue
+    fi
+    case "${arg}" in
+      --payload=*) payloads+=("${arg#--payload=}") ;;
+      --wait | --stop | --schema) control=1 ;;
+    esac
     previous="${arg}"
   done
-  if [[ -n "${payload}" && -f "${payload}" ]] \
-      && grep -qE '"html"[[:space:]]*:|"([a-zA-Z][a-zA-Z0-9+.-]*:)?//' "${payload}"; then
-    reason="a decision-page card may not declare an html sketch or a remote URL, because the page lets a sketch load Google Fonts and passes remote images to the browser; serve text, palette and wireframe cards, with local files only"
-  fi
+  [[ "${previous}" != --payload ]] || payloads+=("")
+  sketch="a decision-page card may not declare an html sketch or a remote URL, because the page lets a sketch load Google Fonts and passes remote images to the browser; serve text, palette and wireframe cards, with local files only"
+  (( ${#payloads[@]} > 0 )) || [[ -n "${control}" ]] || reason="a payload on stdin cannot be checked; pass exactly one --payload <file>. ${sketch}"
+  (( ${#payloads[@]} <= 1 )) || reason="more than one --payload; pass exactly one. ${sketch}"
+  (( ${#payloads[@]} != 1 )) || [[ -f "${payloads[0]}" ]] || reason="the --payload file does not exist; write it first. ${sketch}"
+  if (( ${#payloads[@]} == 1 )) && [[ -f "${payloads[0]}" ]] && grep -qF '\' "${payloads[0]}"; then reason="the payload has a backslash escape, which could spell a sketch or a URL; write it without escapes. ${sketch}"; fi
+  if (( ${#payloads[@]} == 1 )) && [[ -f "${payloads[0]}" ]] && grep -qE '"html"[[:space:]]*:|"([a-zA-Z][a-zA-Z0-9+.-]*:)?//' "${payloads[0]}"; then reason="${sketch}"; fi
 fi
 [[ -z "${reason}" ]] || refuse "$@"
 

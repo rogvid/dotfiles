@@ -110,7 +110,7 @@ readonly settings="${HOME}/.claude/settings.json"
 cat >"${settings}" <<'JSON'
 {
   "theme": "dark",
-  "autoCompactWindow": 500000,
+  "autoCompactWindow": 550000,
   "big": 12345678901234567890,
   "decimal": 1.10,
   "text": "æ \"quoted\" é",
@@ -155,7 +155,7 @@ check "--check installs no tmux plugins" not grep -q "tpm install" "${scratch}/p
 check "--check runs the plugin's setup with --check" same "$(cat "${scratch}/plugin-runs")" "plugin setup --check"
 check "--check reports the missing hook" contains "${out}" "would: add the AskUserQuestion hook to ${settings}"
 check "--check reports the stale autoCompactWindow" \
-    contains "${out}" "would: set autoCompactWindow to 550000 in ${settings}"
+    contains "${out}" "would: set autoCompactWindow to 500000 in ${settings}"
 check "--check leaves settings.json alone" cmp -s "${settings}" "${scratch}/settings.before"
 check "--check creates no settings.json" not test -e "${HOME}/.claude-fresh/settings.json"
 check "--check reports the missing render tier" contains "${out}" "would: hallmark-sloplint --install"
@@ -184,10 +184,10 @@ others() {
 check "the hook is added once" same "$(gate_entries "${settings}")" 1
 check "every other key keeps its value" \
     same "$(others "${settings}")" "$(jq -S 'del(.autoCompactWindow)' "${scratch}/settings.before")"
-check "a stale autoCompactWindow is replaced" same "$(jq .autoCompactWindow "${settings}")" 550000
-check "and the linked account sees it" same "$(jq .autoCompactWindow "${HOME}/.claude-work/settings.json")" 550000
+check "a stale autoCompactWindow is replaced" same "$(jq .autoCompactWindow "${settings}")" 500000
+check "and the linked account sees it" same "$(jq .autoCompactWindow "${HOME}/.claude-work/settings.json")" 500000
 check "an account without settings gets autoCompactWindow" \
-    same "$(jq .autoCompactWindow "${HOME}/.claude-fresh/settings.json")" 550000
+    same "$(jq .autoCompactWindow "${HOME}/.claude-fresh/settings.json")" 500000
 check "the shared file is set only once" same "$(grep -c '^  set      ' <<<"${out}")" 2
 check "a large number stays exact" grep -q '"big": 12345678901234567890,' "${settings}"
 check "a decimal stays as written" grep -q '"decimal": 1.10,' "${settings}"
@@ -235,7 +235,7 @@ check "a second run changes nothing" \
     contains "${out}" "every Claude Code config dir links every pool skill"
 check "a second run leaves settings.json byte-identical" cmp -s "${settings}" "${scratch}/settings.after"
 check "and reports the hook as present" contains "${out}" "every valid settings.json has the hook"
-check "and autoCompactWindow as set" contains "${out}" "every valid settings.json has autoCompactWindow 550000"
+check "and autoCompactWindow as set" contains "${out}" "every valid settings.json has autoCompactWindow 500000"
 
 # --- design checkers that are stale or missing ----------------------------------
 # For these runs npm and curl note how they ran instead of failing: npm "installs"

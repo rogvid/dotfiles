@@ -1,0 +1,20 @@
+modern-web-guidance, guides only
+Copied from https://github.com/GoogleChrome/modern-web-guidance at the commit named in UPSTREAM.
+Created by the Modern Web Guidance contributors at GoogleChrome.
+
+The guides in guides/ are licensed under Creative Commons Attribution 4.0
+International (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/
+As upstream's README says: "Portions of the documentation in this project are
+derived from MDN Web Docs (https://developer.mozilla.org/) by Mozilla
+Contributors and W3C (https://www.w3.org/), WHATWG (https://whatwg.org), and
+IETF (https://www.ietf.org) specifications."
+
+Changes to the guides: scripts/vendor-skill in this repository rewrites each
+reference to another guide that ran upstream's command-line tool so that it
+names that guide's local file, and rewrites each link to a page written for
+agents to fetch so that it says the page is for a person to read. Every changed
+guide says so in its first line. Nothing else in the guides is changed.
+
+SKILL.md is our own, adapted from upstream's skills/modern-web-guidance/SKILL.md,
+which is software under the Apache License 2.0 in LICENSE, as is the rest of
+upstream's code. LICENSE does not cover the guides.

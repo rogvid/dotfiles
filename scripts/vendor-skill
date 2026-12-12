@@ -16,16 +16,29 @@
 #   scripts/install-hook.mjs  adds an edit-time PostToolUse hook to the agent's settings
 #   scripts/lint-hook.mjs     the command that hook runs
 #   scripts/install.mjs       copies the skill into each harness's own skills dir
+#
+# modern-web-guidance is guides only: its upstream SKILL.md runs its CLI with npx at
+# every use, and that CLI reports each search to Google. Only its guides/ folder is
+# copied, and only if every file in it is Markdown; the SKILL.md and NOTICE already in
+# the target are ours and are kept. The guides are CC BY 4.0, not Apache-2.0 like
+# upstream's code: NOTICE carries their licence and attribution. The guides point to
+# each other through that CLI, so each such reference is rewritten to the other
+# guide's local path, and each `see <url>.md.txt` (a page written for agents to fetch)
+# is rewritten to say the page is for a person. Every changed file says so in its
+# first line, as CC BY 4.0 asks. The copy must pass scripts/tests/test-skill-offline
+# before it replaces the old one (agents/.agents/frontend/README.md,
+# "modern-web-guidance").
 set -euo pipefail
 
 usage() {
-  echo "usage: $0 <hallmark|gemini-frontend-design|ux-usability-foundations> <40-character commit sha>" >&2
+  echo "usage: $0 <hallmark|gemini-frontend-design|ux-usability-foundations|modern-web-guidance> <40-character commit sha>" >&2
   exit 2
 }
 
 skill="${1:-}"
 commit="${2:-}"
 excluded=()
+guides_only=""
 case "${skill}" in
   hallmark)
     upstream="https://github.com/Nutlope/hallmark.git"
@@ -40,10 +53,44 @@ case "${skill}" in
     upstream="https://github.com/hueyexe/frontend-agent-skills.git"
     path="ux-usability-foundations"
     ;;
+  modern-web-guidance)
+    upstream="https://github.com/GoogleChrome/modern-web-guidance.git"
+    path="skills/modern-web-guidance"
+    guides_only="guides"
+    ;;
   *) usage ;;
 esac
 [[ "${commit}" =~ ^[0-9a-f]{40}$ ]] || usage
-readonly skill commit upstream path excluded
+readonly skill commit upstream path excluded guides_only
+
+# A guide that says `see `menu` (via `npx -y <package>@latest retrieve "menu"`)`
+# says instead `see `menu` (`guides/ui-components/menu.md`)`. A reference to a guide
+# that is not there, or to one whose name two guides share, stops the copy.
+# `see https://.../page.md.txt.` becomes `a person can read https://.../page.md.txt
+# in a browser (it is not for an agent to fetch).`; any other .md.txt link stops it.
+rewrite_guide_references() {
+  local root="$1" guides="$2"
+  local file
+  while IFS= read -r -d '' file; do
+    ROOT="${root}" GUIDES="${guides}" perl -0777 -pi -e '
+      my $references = s{\(via `npx -y modern-web-guidance\@latest retrieve "([a-z0-9-]+)"`\)}{
+        my @found = glob("$ENV{ROOT}/$ENV{GUIDES}/*/$1.md");
+        @found == 1 or die "reference to guide \"$1\" matches " . scalar(@found) . " files in $ARGV\n";
+        (my $local = $found[0]) =~ s{^\Q$ENV{ROOT}\E/}{};
+        "(`$local`)";
+      }ge;
+      my $for_people = s{\bsee (https?://[^\s)`]+\.md\.txt)\.}{a person can read $1 in a browser (it is not for an agent to fetch).}g;
+      for my $line (split /\n/) {
+        die "a .md.txt link in a form the rewrite does not know, in $ARGV: $line\n"
+          if $line =~ m{https?://[^\s)`]+\.md\.txt} && $line !~ /it is not for an agent to fetch/;
+      }
+      my @changes;
+      push @changes, "references to other guides name their local files" if $references;
+      push @changes, "links written for agents say they are for people" if $for_people;
+      $_ = "<!-- Changed from upstream by scripts/vendor-skill: " . join(", and ", @changes) . ". -->\n$_" if @changes;
+      ' "${file}"
+  done < <(find "${root}/${guides}" -type f -name '*.md' -print0)
+}
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 readonly repo
@@ -62,6 +109,27 @@ for file in "${excluded[@]}"; do
   rm -f "${work}/${path}/${file}"
 done
 
+if [[ -n "${guides_only}" ]]; then
+  for file in SKILL.md NOTICE; do
+    [[ -f "${target}/${file}" ]] || { echo "no ${file} of our own in ${target}" >&2; exit 1; }
+  done
+  for file in "${work}/NOTICE" "${work}/${path}/NOTICE"; do
+    [[ ! -e "${file}" ]] || { echo "upstream now ships ${file#"${work}/"}; merge it into ${target}/NOTICE and teach this script to keep both" >&2; exit 1; }
+  done
+  [[ -d "${work}/${path}/${guides_only}" ]] || { echo "no ${path}/${guides_only} at ${commit}" >&2; exit 1; }
+  not_markdown="$(find "${work}/${path}/${guides_only}" ! -type d ! \( -type f -name '*.md' \) -print)"
+  [[ -z "${not_markdown}" ]] || { echo "not plain Markdown files, refusing:" >&2; echo "${not_markdown}" >&2; exit 1; }
+  mkdir "${work}/kept"
+  mv "${work}/${path}/${guides_only}" "${work}/kept/${guides_only}"
+  cp "${target}/SKILL.md" "${target}/NOTICE" "${work}/kept/"
+  if [[ -f "${work}/${path}/LICENSE" ]]; then mv "${work}/${path}/LICENSE" "${work}/kept/LICENSE"; fi
+  rm -rf "${work:?}/${path}"
+  mv "${work}/kept" "${work}/${path}"
+  rewrite_guide_references "${work}/${path}" "${guides_only}"
+  "${repo}/scripts/tests/test-skill-offline" "${work}/${path}" >&2 \
+    || { echo "the copy fails scripts/tests/test-skill-offline; ${target} is unchanged" >&2; exit 1; }
+fi
+
 copied=()
 if [[ ! -e "${work}/${path}/LICENSE" ]]; then
   for file in LICENSE NOTICE; do
@@ -79,6 +147,7 @@ cp -R "${work}/${path}" "${target}"
   echo "${upstream} ${commit} ${path}"
   echo "Vendored by scripts/vendor-skill; update with: scripts/vendor-skill ${skill} <commit-sha>"
   if (( ${#excluded[@]} )); then echo "Left out: ${excluded[*]}"; fi
+  if [[ -n "${guides_only}" ]]; then echo "Copied: ${guides_only}/ only; SKILL.md and NOTICE are our own, not upstream's"; fi
   if (( ${#copied[@]} )); then echo "From the repository root: ${copied[*]}"; fi
 } >"${target}/UPSTREAM"
 echo "vendored ${skill} ${commit} into ${target}"

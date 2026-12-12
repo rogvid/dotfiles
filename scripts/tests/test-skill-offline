@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+# Checks that a vendored skill tells an agent to read local files and never to run a
+# package with npx (or a runner like it), call the modern-web-guidance CLI, or fetch
+# or call a URL.
+#
+#   scripts/tests/test-skill-offline              the installed modern-web-guidance
+#                                                 skill, then the known-bad fixture
+#   scripts/tests/test-skill-offline <path>...    only these files or skill folders
+#
+# Exits 1 and prints each finding as path:line when a file or folder fails.
+# With no arguments it also checks itself, so a broken pattern cannot pass everything
+# silently: the fixture, lines copied from upstream's SKILL.md, must fail, and so must
+# one made-up skill per rule below.
+#
+# What counts as a finding:
+#   - npx, pnpx, bunx, `pnpm dlx`, `yarn dlx`, `npm exec`: run a package fetched at use
+#   - the CLI: `modern-web-guidance@<version>`, `modern-web-guidance <subcommand>`,
+#     modern-web.mjs, legacy-scan, --skill-version
+#   - the CLI's telemetry endpoint, play.googleapis.com
+#   - curl, wget and Invoke-WebRequest, which fetch a URL from the shell
+#   - any URL at all in a SKILL.md: ours is plain local instructions
+#   - in a skill folder, any file but SKILL.md, UPSTREAM, LICENSE, NOTICE and
+#     guides/**/*.md: no CLI, script or package
+#   - a skill folder with no guides/**/*.md at all, so an empty or broken copy fails
+# The guides' own code samples may hold URLs and `npm install` lines: those are code
+# for the app an agent builds, not something the agent is told to fetch or run.
+
+set -euo pipefail
+
+repo="$(cd "$(dirname "$0")/../.." && pwd)"
+readonly repo
+readonly installed="${repo}/agents/.agents/skills/modern-web-guidance"
+readonly fixture="${repo}/scripts/tests/fixtures/modern-web-guidance-upstream/SKILL.md"
+
+readonly runners='\b(npx|pnpx|bunx)\b|\b(pnpm|yarn) dlx\b|\bnpm exec\b'
+readonly cli='modern-web-guidance@|modern-web-guidance (search|retrieve|list|legacy-scan)\b|modern-web\.mjs|legacy-scan|--skill-version'
+readonly endpoints='play\.googleapis\.com'
+readonly fetchers='\b(curl|wget|Invoke-WebRequest)\b'
+readonly any_url='[a-z][a-z0-9+.-]*://'
+
+# Prints every finding in one file or folder; returns 1 if there was one.
+scan() {
+    local target="$1" found=0 extra
+    if [[ -d "${target}" ]]; then
+        extra="$(cd "${target}" && find . ! -type d \
+            ! -path ./SKILL.md ! -path ./UPSTREAM ! -path ./LICENSE ! -path ./NOTICE \
+            ! \( -path './guides/*' -name '*.md' -type f \) -print)"
+        if [[ -n "${extra}" ]]; then
+            echo "${target}: files that are not guides:"
+            echo "${extra}" | sed 's/^/  /'
+            found=1
+        fi
+        if [[ -z "$(find "${target}" -path "${target}/guides/*" -type f -name '*.md' -print -quit)" ]]; then
+            echo "${target}: no guides in guides/"
+            found=1
+        fi
+    fi
+    local -a where=("${target}")
+    # A file named on the command line is read whatever its name.
+    if [[ -d "${target}" ]]; then where=(-r --include='*.md' "${target}"); fi
+    if grep -HnE "${runners}|${cli}|${endpoints}|${fetchers}" "${where[@]}"; then
+        found=1
+    fi
+    local skill_md
+    while IFS= read -r -d '' skill_md; do
+        if grep -nE "${any_url}" "${skill_md}" | sed "s|^|${skill_md}:|"; then
+            found=1
+        fi
+    done < <(find "${target}" -type f -name SKILL.md -print0)
+    return "${found}"
+}
+
+if (( $# )); then
+    status=0
+    for target in "$@"; do
+        [[ -e "${target}" ]] || { echo "no such file or folder: ${target}" >&2; exit 2; }
+        scan "${target}" || status=1
+    done
+    if (( status )); then echo "FAIL: see the findings above"; else echo "ok"; fi
+    exit "${status}"
+fi
+
+[[ -f "${installed}/SKILL.md" ]] || { echo "FAIL: no ${installed}/SKILL.md" >&2; exit 1; }
+if ! scan "${installed}"; then
+    echo "FAIL: ${installed}, see the findings above"
+    exit 1
+fi
+echo "ok: ${installed#"${repo}/"} has no npx, CLI call or URL to fetch"
+
+if scan "${fixture}" >/dev/null; then
+    echo "FAIL: ${fixture#"${repo}/"} passed, so the patterns above catch nothing"
+    exit 1
+fi
+echo "ok: the upstream excerpt in ${fixture#"${repo}/"} is caught"
+
+scratch="$(mktemp -d)"
+readonly scratch
+trap 'rm -rf "${scratch}"' EXIT
+# A clean skill with one guide must pass, so each case below fails on its own rule.
+mkdir -p "${scratch}/clean/guides/css"
+printf -- '---\nname: clean\n---\nRead the guides.\n' >"${scratch}/clean/SKILL.md"
+printf '# Clean\nUse `popover`.\n' >"${scratch}/clean/guides/css/clean.md"
+if ! scan "${scratch}/clean" >/dev/null; then
+    echo "FAIL: a clean skill with one guide did not pass"
+    exit 1
+fi
+# One made-up skill per rule: <name> <file in the skill> <line in that file>; the
+# file "-" means the clean skill with its guides taken away.
+while IFS='|' read -r name file line; do
+    cp -R "${scratch}/clean" "${scratch}/${name}"
+    if [[ "${file}" == "-" ]]; then
+        rm -r "${scratch}/${name}/guides"
+    else
+        mkdir -p "$(dirname "${scratch}/${name}/${file}")"
+        printf '%s\n' "${line}" >>"${scratch}/${name}/${file}"
+    fi
+    if scan "${scratch}/${name}" >/dev/null; then
+        echo "FAIL: a skill with ${file} saying '${line}' passed"
+        exit 1
+    fi
+done <<'CASES'
+pnpx|SKILL.md|Run `pnpx some-cli search "dialog"`.
+pnpm-dlx|guides/css/a.md|Run `pnpm dlx some-cli`.
+cli-version|guides/css/a.md|see `menu` (via `modern-web-guidance@1.0.4 retrieve "menu"`)
+cli-subcommand|SKILL.md|Run `modern-web-guidance search "dialog"`.
+telemetry|guides/css/a.md|Reports go to play.googleapis.com/log.
+curl|guides/css/a.md|curl -s example.test/guide.md
+url-in-skill|SKILL.md|Fetch the latest list from https://example.test/guides.json first.
+script|modern-web.mjs|console.log("hi")
+non-guide|guides/css/a.txt|plain text
+no-guides|-|
+CASES
+echo "ok: each rule catches its made-up skill"

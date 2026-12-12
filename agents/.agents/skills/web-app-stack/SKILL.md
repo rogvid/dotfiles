@@ -62,8 +62,8 @@ The profile is a default, not a rule.
 
 Every worker that develops or reviews a frontend (the directions above, the build, a redesign, a design review) works this way:
 
-1. The skills `gemini-frontend-design` and `ux-usability-foundations` are mandatory, next to `hallmark` where the steps above name it.
-   `modern-web-guidance` was asked for as a third and is left out until Rogvi decides, because it fetches its CLI at each use and that CLI reports each search to Google (`~/.agents/frontend/README.md`, "Left out").
+1. The skills `gemini-frontend-design`, `ux-usability-foundations` and `modern-web-guidance` are mandatory, next to `hallmark` where the steps above name it.
+   `modern-web-guidance` is its guides with a SKILL.md of our own that reads them as local files: upstream's runs its CLI at each use, and that CLI reports each search to Google (`~/.agents/frontend/README.md`, "modern-web-guidance").
 2. Hugin starts the worker with the launch line in `~/.agents/frontend/README.md`, which gives it the pinned Chrome DevTools MCP server and logs its Skill tool calls; no other session gets either.
 3. The brief names each mandatory skill and says "invoke each named skill through the Skill tool before starting".
    Reading a skill's files is not invoking it.

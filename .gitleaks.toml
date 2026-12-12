@@ -1,0 +1,15 @@
+# gitleaks' default rules, plus one allowlist for a false positive.
+
+[extend]
+useDefault = true
+
+# The vendored modern-web-guidance guide passes the WebCrypto algorithm name
+# 'MLKEM768-X25519' (a post-quantum key-encapsulation mechanism) to
+# SubtleCrypto.supports(); generic-api-key reads that name as a key. Only that
+# exact secret, under only that rule, in only that file.
+[[allowlists]]
+description = "WebCrypto algorithm name in a vendored guide"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^agents/\.agents/skills/modern-web-guidance/guides/security/client-side-encryption\.md$''']
+regexes = ['''^MLKEM768-X25519$''']

@@ -150,8 +150,11 @@ wire_question_gate() {
 }
 
 # Claude Code compacts on its own near 367k on Opus 5.5 without this, before the
-# 500k context threshold Hugin hands a session over at. One value for every
-# account, so no launch line needs to pass its own.
+# 500k context threshold Hugin hands a session over at. Compaction runs about 33k
+# below the window (https://code.claude.com/docs/en/model-config.md lines 989 and
+# 993: a 400k window compacts at about 367k, a 1M window at about 967k), so 550000
+# compacts near 517k, after the 500k handover; 500000 would compact near 467k,
+# before it. One value for every account, so no launch line needs to pass its own.
 readonly AUTO_COMPACT_WINDOW=550000
 
 set_auto_compact_window() {

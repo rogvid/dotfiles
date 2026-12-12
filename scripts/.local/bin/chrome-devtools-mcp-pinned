@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Run the Chrome DevTools MCP server for frontend workers: the version dotfiles pins,
+# in a throwaway headless-shell profile, with everything it sends out by default off.
+#
+#   chrome-devtools-mcp-pinned --install    install chrome-devtools-mcp 1.14.0 from the lockfile
+#   chrome-devtools-mcp-pinned [args...]    start the server on stdio, as an MCP client does
+#
+# Only frontend workers get it: ~/.agents/frontend/mcp.json starts this, and only the
+# launch line in ~/.agents/frontend/README.md passes that file.
+#
+# Off, from the 1.14.0 README and source (out/Default/gen/src):
+#   usage statistics  --no-usage-statistics and CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS
+#                     (Clearcut, play.googleapis.com; telemetry/watchdog/ClearcutSender.js)
+#   CrUX field data   --no-performance-crux: performance traces would send page URLs to
+#                     chromeuxreport.googleapis.com (tools/performance.js)
+#   update checks     CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS: asks the npm registry for the
+#                     latest version at start (utils/check-for-updates.js)
+# Installed with npm ci from a lockfile, so nothing is fetched when it starts.
+# Proof that a run contacts nothing else: scripts/check-devtools-quiet.
+set -euo pipefail
+
+self="$(realpath "$0")"
+repo="$(cd "$(dirname "${self}")/../../.." && pwd)"
+readonly self repo
+readonly kit="${repo}/agents/.agents/frontend"
+readonly prefix="${XDG_DATA_HOME:-${HOME}/.local/share}/frontend-kit"
+readonly server="${prefix}/node_modules/chrome-devtools-mcp/out/Default/gen/src/bin/chrome-devtools-mcp.js"
+
+install_server() {
+  mkdir -p "${prefix}"
+  cp "${kit}/package.json" "${kit}/package-lock.json" "${prefix}/"
+  # --ignore-scripts: no install script runs; chrome-devtools-mcp has none and fetches no browser.
+  npm ci --prefix "${prefix}" --ignore-scripts --no-audit --no-fund
+}
+
+if [[ "${1:-}" == "--install" ]]; then
+  install_server
+  exit 0
+fi
+
+command -v node >/dev/null 2>&1 || { echo "chrome-devtools-mcp-pinned needs node" >&2; exit 2; }
+if [[ ! -f "${server}" ]]; then
+  echo "chrome-devtools-mcp-pinned: not installed. Run: chrome-devtools-mcp-pinned --install" >&2
+  exit 1
+fi
+if ! cmp -s "${kit}/package-lock.json" "${prefix}/package-lock.json"; then
+  echo "chrome-devtools-mcp-pinned: the installed server is not the pinned one. Run: chrome-devtools-mcp-pinned --install" >&2
+  exit 1
+fi
+
+# The browser is Chrome for Testing's headless shell, the newest Playwright installed.
+# Google Chrome, and even full Chrome for Testing, call Google on their own while the
+# server runs: GCM, account and Safe Browsing lookups, the component updater, network
+# time, search preconnects. The headless shell has none of those services.
+browser="${CHROME_DEVTOOLS_MCP_BROWSER:-}"
+if [[ -z "${browser}" ]]; then
+  browser="$({ find -L "${HOME}/.cache/ms-playwright" -maxdepth 3 \
+    -path '*/chromium_headless_shell-[0-9]*/chrome-headless-shell-linux64/chrome-headless-shell' \
+    -type f 2>/dev/null || true; } | sort -V | tail -n 1)"
+fi
+if [[ ! -x "${browser}" ]]; then
+  echo "chrome-devtools-mcp-pinned: no headless shell in ~/.cache/ms-playwright. Install Playwright's chromium-headless-shell, or set CHROME_DEVTOOLS_MCP_BROWSER to another headless shell" >&2
+  exit 1
+fi
+
+export CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS=1
+export CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS=1
+exec node "${server}" --isolated --headless --executablePath="${browser}" \
+  --no-usage-statistics --no-performance-crux "$@"

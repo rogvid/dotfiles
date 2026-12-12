@@ -29,6 +29,11 @@ kunchenguid/lavish-axi           lavish
 #   mattpocock/skills            tdd, improve-codebase-architecture
 #   daymade/claude-code-skills   ui-designer
 #
+# Fetches its CLI unpinned (npx @latest) at every use, and that CLI sends each search
+# to Google unless told not to; left out on 2026-12-12 until Rogvi decides
+# (~/.agents/frontend/README.md, "Left out"):
+#   GoogleChrome/modern-web-guidance   modern-web-guidance
+#
 # Works against a curated setup by design:
 #   vercel-labs/skills  find-skills         -> exists to install more skills globally
 #

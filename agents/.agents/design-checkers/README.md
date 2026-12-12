@@ -55,6 +55,6 @@ Chromium, started by either checker, still makes its own requests to Google (upd
 
 ## Updating on purpose
 
-- Hallmark: `scripts/vendor-hallmark <commit-sha>` in the dotfiles repo, then read the diff of `agents/.agents/skills/hallmark` before committing.
+- Hallmark: `scripts/vendor-skill hallmark <commit-sha>` in the dotfiles repo, then read the diff of `agents/.agents/skills/hallmark` before committing.
 - puppeteer-core: change the version in `package.json` here, run `npm install --package-lock-only --ignore-scripts`, commit both files, then `hallmark-sloplint --install`.
 - Impeccable: copy `VERSION` and `engine-checksums.txt` from `.claude/skills/impeccable/scripts/` at the new commit into `impeccable/`, update `impeccable/UPSTREAM`, then `impeccable-detect --install`.

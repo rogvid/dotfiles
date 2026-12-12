@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Prove that the pinned DevTools MCP server stays quiet: start it as frontend workers
+# do (scripts/.local/bin/chrome-devtools-mcp-pinned), drive a real session against a
+# local page, and log the network three ways (scripts/devtools-quiet/run.mjs).
+#
+#   scripts/check-devtools-quiet [out-dir]
+#
+# Run it after every change to the pin in agents/.agents/frontend/package.json.
+# Needs the server installed (chrome-devtools-mcp-pinned --install), Chrome, node and ss.
+# Exits 0 only when the browser and the server contacted nothing but loopback.
+set -euo pipefail
+
+repo="$(cd "$(dirname "$0")/.." && pwd)"
+readonly repo
+out="${1:-$(mktemp -d)}"
+readonly out
+echo "logs in ${out}"
+exec node "${repo}/scripts/devtools-quiet/run.mjs" "${repo}/scripts/.local/bin/chrome-devtools-mcp-pinned" "${out}"

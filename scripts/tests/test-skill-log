@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Checks the Skill-call log that frontend workers get from ~/.agents/frontend/settings.json.
+#
+# The input is what Claude Code really sent the PostToolUse hook in a `claude -p` session
+# that invoked three skills through the Skill tool (fixtures/skill-calls.jsonl; only the
+# home folder in transcript_path is changed to /home/user). Each line is fed to the hook
+# command exactly as settings.json declares it, with sh -c as Claude Code runs it, so the
+# test fails if either the hook entry or scripts/.local/bin/agent-skill-log goes.
+#
+# Run: scripts/tests/test-skill-log     (or `mise run test`)
+set -euo pipefail
+
+repo="$(cd "$(dirname "$0")/../.." && pwd)"
+readonly repo
+readonly settings="${repo}/agents/.agents/frontend/settings.json"
+readonly fixture="${repo}/scripts/tests/fixtures/skill-calls.jsonl"
+scratch="$(mktemp -d)"
+readonly scratch
+trap 'rm -rf "${scratch}"' EXIT
+
+failures=0
+fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
+pass() { echo "ok: $*"; }
+
+# The hook entry: PostToolUse, matcher Skill, async so it cannot hold up the call.
+entry="$(jq -c '[.hooks.PostToolUse[]? | select(.matcher == "Skill") | .hooks[]? | select(.type == "command")]' "${settings}")"
+count="$(jq 'length' <<<"${entry}")"
+if [[ "${count}" != 1 ]]; then
+  fail "settings.json has ${count} PostToolUse command hooks for Skill, want 1"
+else
+  pass "settings.json has one PostToolUse command hook for Skill"
+fi
+[[ "$(jq -r '.[0].async' <<<"${entry}")" == true ]] && pass "the hook is async" || fail "the hook is not async"
+command="$(jq -r '.[0].command // empty' <<<"${entry}")"
+
+# Feed each recorded call to the hook as Claude Code does.
+export DOTFILES="${repo}" XDG_STATE_HOME="${scratch}/state"
+log="${XDG_STATE_HOME}/claude-skill-calls.tsv"
+calls=0
+started="$(date +%s%N)"
+while IFS= read -r line; do
+  [[ -n "${line}" ]] || continue
+  calls=$((calls + 1))
+  if [[ -n "${command}" ]]; then
+    sh -c "${command}" <<<"${line}" || fail "the hook command exited non-zero on call ${calls}"
+  fi
+done <"${fixture}"
+elapsed_ms=$((($(date +%s%N) - started) / 1000000))
+
+lines=0
+[[ -f "${log}" ]] && lines="$(wc -l <"${log}")"
+if [[ "${lines}" == "${calls}" && "${calls}" == 3 ]]; then
+  pass "one log line per Skill call (${lines} for ${calls})"
+else
+  fail "${lines} log lines for ${calls} Skill calls"
+fi
+
+expected=$'51f24a41-2ec6-40b5-830b-c90831ae1c3a\thello-probe\n51f24a41-2ec6-40b5-830b-c90831ae1c3a\tgemini-frontend-design\n51f24a41-2ec6-40b5-830b-c90831ae1c3a\tux-usability-foundations'
+actual="$([[ -f "${log}" ]] && cut -f2,3 "${log}" || true)"
+if [[ "${actual}" == "${expected}" ]]; then
+  pass "each line names the session and the skill, in call order"
+else
+  fail "log lines are wrong:"$'\n'"${actual}"
+fi
+
+# Nothing but time, session id and skill name: three fields, the first a UTC time.
+if [[ -f "${log}" ]] && awk -F'\t' 'NF != 3 || $1 !~ /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/ { bad = 1 } END { exit bad }' "${log}"; then
+  pass "every line is exactly <UTC time> <session id> <skill>"
+else
+  fail "a line has other fields or no UTC time"
+fi
+
+# Cheap: three calls, each a fresh sh and bash, well under a second all told.
+if (( elapsed_ms < 1000 )); then
+  pass "three calls took ${elapsed_ms} ms"
+else
+  fail "three calls took ${elapsed_ms} ms"
+fi
+
+# A call to another tool, and input that is not JSON, add nothing and still exit 0.
+if [[ -n "${command}" ]]; then
+  before="$(wc -l 2>/dev/null <"${log}" || echo 0)"
+  sh -c "${command}" <<<'{"session_id":"s","tool_name":"Read","tool_input":{"file_path":"/etc/hosts"}}' || fail "exit on another tool"
+  sh -c "${command}" <<<'not json' || fail "exit on bad input"
+  after="$(wc -l 2>/dev/null <"${log}" || echo 0)"
+  [[ "${before}" == "${after}" ]] && pass "other tools and bad input log nothing" || fail "other tools or bad input were logged"
+fi
+
+if (( failures )); then
+  echo "${failures} check(s) failed" >&2
+  exit 1
+fi
+echo "all skill-log checks passed"

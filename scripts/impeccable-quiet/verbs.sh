@@ -40,7 +40,8 @@ expect 0 hooks status
 expect 0 live-server --background
 expect 0 live-status
 expect 0 live-server stop
-for refused in "hooks on" "font-fetch Inter" "font-match --comp x.png" "generate-image --prompt x" \
+printf '{"options":[{"id":"a","thesis":"x","html":".impeccable/sketches/a.html"}]}\n' >sketch.json
+for refused in "serve-question --start --no-open --key k --payload sketch.json" "hooks on" "font-fetch Inter" "font-match --comp x.png" "generate-image --prompt x" \
   "foundations" "world x" "build-phase scaffold" "pin pin audit" "login" "update" "telemetry on"; do
   # shellcheck disable=SC2086 # split the verb from its arguments
   expect 3 ${refused}

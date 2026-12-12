@@ -16,6 +16,7 @@
 #   - The browser is Playwright's headless shell, which has none of Chrome's own
 #     calls to Google.
 #   - Verbs that download, send, or edit harness settings are refused; see refuse().
+#     So is a decision-page payload with an html sketch or a remote URL.
 #
 # How-to: ~/.agents/frontend/README.md, "Impeccable (trial)".
 set -euo pipefail
@@ -35,7 +36,7 @@ readonly state="${XDG_STATE_HOME:-${real_home}/.local/state}/impeccable-skill"
 
 # Exit 3 with the reason, so the agent can say the step is off and carry on.
 refuse() {
-  echo "impeccable: \`$*\` is off in this install: ${reason}. Say so in one line and continue without it; never fetch the engine or Impeccable's npm package." >&2
+  echo "impeccable: \`$*\` is off in this install: ${reason}. Say so in one line and continue without it; never fetch the engine or install Impeccable's package." >&2
   exit 3
 }
 
@@ -56,7 +57,7 @@ case "${verb}" in
     ;;
   font-fetch | font-match) reason="it downloads fonts from fonts.googleapis.com and fonts.gstatic.com" ;;
   generate-image) reason="it sends prompts and images to api.openai.com" ;;
-  foundations) reason="it fetches the project's live site and the npm registry" ;;
+  foundations) reason="it fetches the project's live site and the package registry" ;;
   world) reason="it reads a world from the impeccable.style account service" ;;
   build-phase | comp-spec | comp-diff | component-review | embed-prompt)
     reason="the comp-led build path needs image generation, and its scaffold page links Google Fonts" ;;
@@ -65,6 +66,23 @@ case "${verb}" in
   "") reason="no verb given" ;;
   *) reason="only the verbs the skill's local workflow needs are on" ;;
 esac
+# The decision page serves a card's html sketch with a CSP that lets it load Google
+# Fonts, and hands remote image URLs to the browser as they are. A sketch counts
+# only once it is written after the round is served, so it cannot be checked here:
+# a payload that declares one, or names any remote URL, is refused instead.
+if [[ "${verb}" == serve-question && -z "${reason}" ]]; then
+  payload=""
+  previous=""
+  for arg in "$@"; do
+    [[ "${previous}" == --payload ]] && payload="${arg}"
+    [[ "${arg}" == --payload=* ]] && payload="${arg#--payload=}"
+    previous="${arg}"
+  done
+  if [[ -n "${payload}" && -f "${payload}" ]] \
+      && grep -qE '"html"[[:space:]]*:|"([a-zA-Z][a-zA-Z0-9+.-]*:)?//' "${payload}"; then
+    reason="a decision-page card may not declare an html sketch or a remote URL, because the page lets a sketch load Google Fonts and passes remote images to the browser; serve text, palette and wireframe cards, with local files only"
+  fi
+fi
 [[ -z "${reason}" ]] || refuse "$@"
 
 case "$(uname -s)-$(uname -m)" in

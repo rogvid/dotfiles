@@ -11,7 +11,7 @@ Neither needs an account or a key, and neither installs a hook.
 | Command | What it runs | Pinned by |
 | --- | --- | --- |
 | `hallmark-sloplint` | Hallmark's `sloplint.mjs` from `~/.agents/skills/hallmark` | the vendored skill at commit 04977e1 (`skills/hallmark/UPSTREAM`); `puppeteer-core` 25.18.1 in `package-lock.json` here |
-| `impeccable-detect` | Impeccable's `detect` verb, and only that verb | engine 0.1.35 and its sha256 from commit fd00b34 (`scripts/VERSION` and `scripts/engine-checksums.txt` of the vendored `impeccable` skill) |
+| `impeccable-detect` | Impeccable's `detect` verb, and only that verb | engine 0.1.35 and its sha256 from commit fd00b34 (`impeccable/`, kept equal to the Impeccable trial skill's by `scripts/vendor-skill`) |
 
 ## Once per machine
 
@@ -57,4 +57,5 @@ Chromium, started by either checker, still makes its own requests to Google (upd
 
 - Hallmark: `scripts/vendor-skill hallmark <commit-sha>` in the dotfiles repo, then read the diff of `agents/.agents/skills/hallmark` before committing.
 - puppeteer-core: change the version in `package.json` here, run `npm install --package-lock-only --ignore-scripts`, commit both files, then `hallmark-sloplint --install`.
-- Impeccable: the engine pin is the vendored trial skill's, so move both together with `scripts/vendor-skill impeccable <commit-sha>` (steps in `~/.agents/frontend/README.md`, "Impeccable (trial)"), then `impeccable-detect --install`.
+- Impeccable: while the trial skill is vendored, `scripts/vendor-skill impeccable <commit-sha>` moves both pins (steps in `~/.agents/frontend/README.md`, "Impeccable (trial)"), then `impeccable-detect --install`.
+  Without the skill: copy `VERSION` and `engine-checksums.txt` from `.claude/skills/impeccable/scripts/` at the new commit into `impeccable/`, update `impeccable/UPSTREAM`, then `impeccable-detect --install`.

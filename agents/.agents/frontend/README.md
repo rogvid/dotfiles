@@ -127,6 +127,12 @@ It is upstream's `.claude/skills/impeccable` at the commit in its `UPSTREAM` fil
 
 What a trial loses: design directions come from the engine's local seed (`source: degraded`, no catalog challengers), there is no decision page, no HTML sketches and no live mode, there is no comp-led build path, and the design hook is never wired, so the agent runs `detect` itself as `impeccable context` asks.
 
+The capture verbs (`shot`, `first-viewport`, `motion-capture`) and `detect <url>` start a headless browser whose DevTools port listens on 127.0.0.1 while they run (engine `crates/browser/src/cdp.rs:196` at the pinned commit).
+That is allowed, and nothing else listens.
+These verbs load whatever the page links in that browser, as the DevTools server does: a page that links Google Fonts fetches them.
+The skill itself sends nothing.
+`scripts/live-browser*.js` and `scripts/modern-screenshot.umd.js` are unused while live mode is off; they stay in the copy until a cleanup.
+
 `scripts/tests/test-impeccable-offline` (in `mise run test`, a pre-commit hook and CI) fails on a launcher that could fetch the engine (any URL, any program or interpreter that could fetch, such as curl, wget, gh, nc, python, node or perl, `/dev/tcp`, a release URL, `IMPECCABLE_BIN`, `~/.impeccable/bin`, an `impeccable` on PATH), on a missing switch, on any package runner or fetcher in the skill's text, and on any file that is not part of the skill.
 It also runs the launcher against a stand-in engine, with no network where the kernel allows an unprivileged network namespace and with every such program replaced by a stand-in that fails the test if called: every engine verb off the allowlist (the test keeps the engine's verb list), and a few made-up ones, must never reach it with any of several argument sets, `serve-question` among them with a sketch waiting in `.impeccable/questions/<key>.next.json`; every allowlisted verb must reach it exactly once, with every switch and the engine's own home, and neither a replaced nor a missing engine may run or fetch anything.
 It checks modern-screenshot's notice, and with no arguments that the skill's pin equals the detector's.

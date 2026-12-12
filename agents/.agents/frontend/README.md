@@ -65,7 +65,8 @@ To check a worker's report, find its session id in `~/.claude/projects/<project>
 
 ## modern-web-guidance
 
-`modern-web-guidance` (GoogleChrome/modern-web-guidance, Apache-2.0) is installed as its guides only, with a SKILL.md of our own.
+`modern-web-guidance` (GoogleChrome/modern-web-guidance) is installed as its guides only, with a SKILL.md of our own.
+Upstream's code, its SKILL.md included, is Apache-2.0 (`LICENSE`); its guides are CC BY 4.0, which `NOTICE` states with the attribution upstream asks for.
 Upstream's SKILL.md has the agent run `npx -y modern-web-guidance@latest search|retrieve` for every search, so it fetches unpinned code at each use.
 That CLI (npm 1.0.4) also sends each search query, the guide ids it returns, the agent's name and the OS to `play.googleapis.com` unless `DISABLE_TELEMETRY=1`.
 Our copy keeps the upstream skill's name and guidance and has the agent find the guides with `rg` and read them as files.
@@ -73,13 +74,14 @@ Our copy keeps the upstream skill's name and guidance and has the agent find the
 `scripts/vendor-skill modern-web-guidance <commit-sha>` does the copy:
 
 - It copies only `skills/modern-web-guidance/guides/`, and stops if anything in it is not a Markdown file.
-- It keeps the SKILL.md already in the repo and never takes upstream's.
+- It keeps the SKILL.md and NOTICE already in the repo and never takes upstream's; it stops if upstream starts shipping a NOTICE of its own, to be merged into ours by hand.
 - The guides point to each other with ``(via `npx -y modern-web-guidance@latest retrieve "<id>"`)``; it rewrites each to the other guide's local path, and stops on an id that matches no guide or two.
-  Each changed guide gets a first line saying so, as Apache-2.0 asks of changed files.
-- It copies the repository's `LICENSE` in next to the guides; upstream has no NOTICE file.
+- A guide that tells the reader to `see` a `.md.txt` page (a page written for agents to fetch) is rewritten to say a person can read it in a browser and an agent should not fetch it; any other `.md.txt` link stops the copy.
+- Each changed guide gets a first line saying what changed, as CC BY 4.0 asks of changed material.
+- It copies the repository's `LICENSE` (Apache-2.0, for the SKILL.md we adapted) in next to the guides.
 - It runs `scripts/tests/test-skill-offline` on the copy, and leaves the old one in place if that fails.
 
-`scripts/tests/test-skill-offline` fails on any `npx` or other package runner, any call of the CLI (`modern-web-guidance@<version>`, a subcommand, `modern-web.mjs`, `legacy-scan`), the telemetry host, `curl` or `wget`, any URL in the SKILL.md, and any file but the SKILL.md, `UPSTREAM`, `LICENSE` and Markdown guides.
+`scripts/tests/test-skill-offline` fails on any `npx` or other package runner, any call of the CLI (`modern-web-guidance@<version>`, a subcommand, `modern-web.mjs`, `legacy-scan`), the telemetry host, `curl` or `wget`, any URL in the SKILL.md, any file but the SKILL.md, `UPSTREAM`, `LICENSE`, `NOTICE` and Markdown guides, and a skill folder with no guides at all.
 URLs and `npm install` lines inside the guides' code samples are code for the app being built and are allowed.
 Run with no arguments, it also proves it still catches upstream's own lines (`scripts/tests/fixtures/modern-web-guidance-upstream/SKILL.md`) and one made-up skill per rule.
 Give it a path to check anything else, such as upstream's SKILL.md: it exits 1 and prints each finding as `path:line`.
@@ -89,7 +91,7 @@ Give it a path to check anything else, such as upstream's SKILL.md: it exits 1 a
 1. See what changed: `gh api repos/GoogleChrome/modern-web-guidance/compare/<old>...<new> --jq '.files[] | "\(.status) \(.filename)"'`.
 2. Read upstream's `skills/modern-web-guidance/SKILL.md` at the new commit in full (`gh api 'repos/GoogleChrome/modern-web-guidance/contents/skills/modern-web-guidance/SKILL.md?ref=<new>' -H 'Accept: application/vnd.github.raw'`).
    Carry any new guidance into our SKILL.md, without its CLI commands, and keep the line that says why ours differs.
-3. Look for a new way in for code or the network: a file in the skill folder that is not a guide, a new CLI command or flag, a new kind of cross-reference in the guides that the rewrite does not know, and a changed `LICENSE` or a new `NOTICE`.
+3. Look for a new way in for code or the network: a file in the skill folder that is not a guide, a new CLI command or flag, a new kind of cross-reference in the guides that the rewrite does not know, and a changed `LICENSE`, a new `NOTICE`, or a change to the licence section of upstream's `README.md` (at 583b65a: code Apache-2.0, `guides/` CC BY 4.0, portions derived from MDN, W3C, WHATWG and IETF); carry any change into our `NOTICE`.
    If upstream ever ships the CLI's source in the repo, read its telemetry code again (in 1.0.4: `modern-web.mjs` lines 770-830 and `watchdog/main.js` lines 13 and 74 of the npm package).
 4. Run `scripts/vendor-skill modern-web-guidance <new-commit-sha>`; it runs the offline test before it replaces anything.
    If the rewrite stops on a reference it does not know, teach `rewrite_guide_references` in `scripts/vendor-skill` the new form; never edit a guide by hand.

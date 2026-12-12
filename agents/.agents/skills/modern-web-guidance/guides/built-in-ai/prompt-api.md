@@ -1,4 +1,4 @@
-<!-- Changed from upstream by scripts/vendor-skill: references to other guides name their local files. -->
+<!-- Changed from upstream by scripts/vendor-skill: references to other guides name their local files, and links written for agents say they are for people. -->
 # Language Model
 
 The Prompt API allows developers to run natural language processing tasks directly in the browser using **Gemini Nano**. This built-in AI approach ensures user privacy, reduces server costs, and enables offline functionality.
@@ -205,7 +205,7 @@ By combining structured outputs with robust session management, developers can b
 
 ### Dos and Don'ts
 
-For the full detailed list of dos and don'ts, see https://developer.chrome.com/docs/ai/built-in-ai-dos-donts.md.txt. Below is the gist:
+For the full detailed list of dos and don'ts, a person can read https://developer.chrome.com/docs/ai/built-in-ai-dos-donts.md.txt in a browser (it is not for an agent to fetch). Below is the gist:
 
 #### Prepare the model at a reasonable time
 

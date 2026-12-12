@@ -21,6 +21,7 @@
 #   - any URL at all in a SKILL.md: ours is plain local instructions
 #   - in a skill folder, any file but SKILL.md, UPSTREAM, LICENSE, NOTICE and
 #     guides/**/*.md: no CLI, script or package
+#   - a skill folder with no guides/**/*.md at all, so an empty or broken copy fails
 # The guides' own code samples may hold URLs and `npm install` lines: those are code
 # for the app an agent builds, not something the agent is told to fetch or run.
 
@@ -49,6 +50,10 @@ scan() {
             echo "${extra}" | sed 's/^/  /'
             found=1
         fi
+        if [[ -z "$(find "${target}" -path "${target}/guides/*" -type f -name '*.md' -print -quit)" ]]; then
+            echo "${target}: no guides in guides/"
+            found=1
+        fi
     fi
     local -a where=("${target}")
     # A file named on the command line is read whatever its name.
@@ -71,13 +76,13 @@ if (( $# )); then
         [[ -e "${target}" ]] || { echo "no such file or folder: ${target}" >&2; exit 2; }
         scan "${target}" || status=1
     done
-    if (( status )); then echo "FAIL: the findings above tell an agent to run a package or reach the network"; else echo "ok"; fi
+    if (( status )); then echo "FAIL: see the findings above"; else echo "ok"; fi
     exit "${status}"
 fi
 
 [[ -f "${installed}/SKILL.md" ]] || { echo "FAIL: no ${installed}/SKILL.md" >&2; exit 1; }
 if ! scan "${installed}"; then
-    echo "FAIL: ${installed} tells an agent to run a package or reach the network"
+    echo "FAIL: ${installed}, see the findings above"
     exit 1
 fi
 echo "ok: ${installed#"${repo}/"} has no npx, CLI call or URL to fetch"
@@ -91,12 +96,24 @@ echo "ok: the upstream excerpt in ${fixture#"${repo}/"} is caught"
 scratch="$(mktemp -d)"
 readonly scratch
 trap 'rm -rf "${scratch}"' EXIT
-# One made-up skill per rule: <name> <file in the skill> <line in that file>.
+# A clean skill with one guide must pass, so each case below fails on its own rule.
+mkdir -p "${scratch}/clean/guides/css"
+printf -- '---\nname: clean\n---\nRead the guides.\n' >"${scratch}/clean/SKILL.md"
+printf '# Clean\nUse `popover`.\n' >"${scratch}/clean/guides/css/clean.md"
+if ! scan "${scratch}/clean" >/dev/null; then
+    echo "FAIL: a clean skill with one guide did not pass"
+    exit 1
+fi
+# One made-up skill per rule: <name> <file in the skill> <line in that file>; the
+# file "-" means the clean skill with its guides taken away.
 while IFS='|' read -r name file line; do
-    mkdir -p "${scratch}/${name}/guides/css"
-    printf -- '---\nname: %s\n---\nRead the guides.\n' "${name}" >"${scratch}/${name}/SKILL.md"
-    mkdir -p "$(dirname "${scratch}/${name}/${file}")"
-    printf '%s\n' "${line}" >>"${scratch}/${name}/${file}"
+    cp -R "${scratch}/clean" "${scratch}/${name}"
+    if [[ "${file}" == "-" ]]; then
+        rm -r "${scratch}/${name}/guides"
+    else
+        mkdir -p "$(dirname "${scratch}/${name}/${file}")"
+        printf '%s\n' "${line}" >>"${scratch}/${name}/${file}"
+    fi
     if scan "${scratch}/${name}" >/dev/null; then
         echo "FAIL: a skill with ${file} saying '${line}' passed"
         exit 1
@@ -111,5 +128,6 @@ curl|guides/css/a.md|curl -s example.test/guide.md
 url-in-skill|SKILL.md|Fetch the latest list from https://example.test/guides.json first.
 script|modern-web.mjs|console.log("hi")
 non-guide|guides/css/a.txt|plain text
+no-guides|-|
 CASES
 echo "ok: each rule catches its made-up skill"

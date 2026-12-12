@@ -1,4 +1,4 @@
 https://github.com/GoogleChrome/modern-web-guidance.git 583b65a74d801452949eee62242c1e432b804b1e skills/modern-web-guidance
 Vendored by scripts/vendor-skill; update with: scripts/vendor-skill modern-web-guidance <commit-sha>
-Copied: guides/ only; SKILL.md is our own, not upstream's
+Copied: guides/ only; SKILL.md and NOTICE are our own, not upstream's
 From the repository root: LICENSE

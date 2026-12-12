@@ -39,6 +39,8 @@ It installs TPM and the tmux plugins `.tmux.conf` lists, among them [agent-sideb
 Then it runs the plugin's own `agent-sidebar-setup`, which links its skill and television channels and puts `agent-usage-tap` in front of each Claude account's statusline.
 Last it installs the pinned design checkers, `hallmark-sloplint` and `impeccable-detect` ([how-to](agents/.agents/design-checkers/README.md)); the Hallmark skill itself is vendored and updated with `scripts/vendor-skill hallmark <commit>`.
 It also installs the pinned Chrome DevTools MCP server that only frontend workers start (below).
+`settings.json` is Claude Code's own and not in this repo, so `agent-setup` merges the two settings this repo owns into each Claude account's file: the AskUserQuestion hook and `autoCompactWindow` 550000.
+That window keeps a session from compacting before Hugin's 500k context threshold, so no launch line needs to pass `--settings` for it.
 Run it once after `mise bootstrap`; `agent-setup --check` shows what it would do.
 Then log in to claude once on each account you use.
 

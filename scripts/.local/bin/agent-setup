@@ -9,9 +9,9 @@
 #   agent-setup --check    report what would change, touch nothing
 #
 # Safe to re-run. Links only the skill adapters Claude Code needs, adds the
-# AskUserQuestion hook to each Claude Code settings.json, runs the agent-sidebar
-# plugin's agent-sidebar-setup and installs the pinned design checkers and the
-# frontend workers' DevTools MCP server - run
+# AskUserQuestion hook and autoCompactWindow to each Claude Code settings.json,
+# runs the agent-sidebar plugin's agent-sidebar-setup and installs the pinned
+# design checkers and the frontend workers' DevTools MCP server - run
 # `mise bootstrap dotfiles apply` yourself once you are happy with what this reports.
 set -euo pipefail
 
@@ -67,21 +67,23 @@ install_skills() {
   (( missing )) || say "all declared skills present"
 }
 
-# settings.json is Claude Code's own and not in this repo, so the one hook this
-# repo owns is merged in. `|| true` keeps a missing or broken script from
-# blocking the tool, and $HOME makes the command resolve without tmux's PATH.
-# shellcheck disable=SC2016 # $HOME is for the shell that runs the hook
-readonly QUESTION_GATE_COMMAND='"$HOME/.local/bin/agent-question-gate" || true'
+# settings.json is Claude Code's own and not in this repo, so the settings this
+# repo owns are merged into each account's file. These helpers find the files
+# and write them back.
 
-wire_question_gate() {
-  head_ "AskUserQuestion gate -> Claude Code settings"
-  command -v jq >/dev/null 2>&1 || { say "skipped - needs jq"; return 0; }
-  # Older jq rounds large numbers, which would change other settings' values.
+# Older jq rounds large numbers, which would change other settings' values.
+settings_jq_usable() {
+  command -v jq >/dev/null 2>&1 || { say "skipped - needs jq"; return 1; }
   if [[ "$(jq -c . <<<12345678901234567890)" != 12345678901234567890 ]]; then
     say "skipped - needs jq 1.7 or newer"
-    return 0
+    return 1
   fi
-  local cfg settings real current updated changed=0
+}
+
+# Each account's settings.json once, as "shown path<TAB>real path": a file two
+# accounts share through a link is listed under the first.
+claude_settings_files() {
+  local cfg settings real
   local -A seen=()
   for cfg in "${HOME}/.claude" "${HOME}"/.claude-*/; do
     cfg="${cfg%/}"
@@ -90,10 +92,39 @@ wire_question_gate() {
     real="$(realpath -m "$settings")"
     [[ -n "${seen[$real]:-}" ]] && continue
     seen[$real]=1
-    current='{}'
-    if [[ -e "$real" ]]; then
-      current="$(cat "$real" 2>/dev/null)" || { say "skipped  ${settings} - cannot read it"; continue; }
-    fi
+    printf '%s\t%s\n' "$settings" "$real"
+  done
+}
+
+# Prints the file's JSON, or {} when there is none; fails when it cannot be read.
+read_settings() {
+  if [[ -e "$1" ]]; then
+    cat "$1" 2>/dev/null
+  else
+    printf '{}\n'
+  fi
+}
+
+write_settings() {
+  local real="$1" updated="$2"
+  mkdir -p "$(dirname "$real")"
+  # A copy first, so the replaced file keeps its mode.
+  [[ -e "$real" ]] && cp -p "$real" "${real}.partial"
+  printf '%s\n' "$updated" >"${real}.partial"
+  mv -f "${real}.partial" "$real"
+}
+
+# `|| true` keeps a missing or broken script from blocking the tool, and $HOME
+# makes the command resolve without tmux's PATH.
+# shellcheck disable=SC2016 # $HOME is for the shell that runs the hook
+readonly QUESTION_GATE_COMMAND='"$HOME/.local/bin/agent-question-gate" || true'
+
+wire_question_gate() {
+  head_ "AskUserQuestion gate -> Claude Code settings"
+  settings_jq_usable || return 0
+  local settings real current updated changed=0
+  while IFS=$'\t' read -r settings real; do
+    current="$(read_settings "$real")" || { say "skipped  ${settings} - cannot read it"; continue; }
     if ! jq -e 'type == "object"
         and ((.hooks // {}) | type == "object")
         and ((.hooks.PreToolUse // []) | type == "array")' <<<"$current" >/dev/null 2>&1; then
@@ -112,14 +143,40 @@ wire_question_gate() {
         matcher: "AskUserQuestion",
         hooks: [{type: "command", command: $command, timeout: 5}]
       }])' <<<"$current")"
-    mkdir -p "$(dirname "$real")"
-    # A copy first, so the replaced file keeps its mode.
-    [[ -e "$real" ]] && cp -p "$real" "${real}.partial"
-    printf '%s\n' "$updated" >"${real}.partial"
-    mv -f "${real}.partial" "$real"
+    write_settings "$real" "$updated"
     say "added    ${settings}"
-  done
+  done < <(claude_settings_files)
   (( changed )) || say "every valid settings.json has the hook"
+}
+
+# Claude Code compacts on its own near 367k on Opus 5.5 without this, before the
+# 500k context threshold Hugin hands a session over at. Compaction runs about 33k
+# below the window (https://code.claude.com/docs/en/model-config.md lines 989 and
+# 993: a 400k window compacts at about 367k, a 1M window at about 967k), so 550000
+# compacts near 517k, after the 500k handover; 500000 would compact near 467k,
+# before it. One value for every account, so no launch line needs to pass its own.
+readonly AUTO_COMPACT_WINDOW=550000
+
+set_auto_compact_window() {
+  head_ "autoCompactWindow ${AUTO_COMPACT_WINDOW} -> Claude Code settings"
+  settings_jq_usable || return 0
+  local settings real current updated changed=0
+  while IFS=$'\t' read -r settings real; do
+    current="$(read_settings "$real")" || { say "skipped  ${settings} - cannot read it"; continue; }
+    if ! jq -e 'type == "object"' <<<"$current" >/dev/null 2>&1; then
+      say "skipped  ${settings} - not a valid settings file"
+      continue
+    fi
+    if jq -e --argjson window "$AUTO_COMPACT_WINDOW" '.autoCompactWindow == $window' <<<"$current" >/dev/null; then
+      continue
+    fi
+    changed=1
+    would "set autoCompactWindow to ${AUTO_COMPACT_WINDOW} in ${settings}" || continue
+    updated="$(jq --argjson window "$AUTO_COMPACT_WINDOW" '.autoCompactWindow = $window' <<<"$current")"
+    write_settings "$real" "$updated"
+    say "set      ${settings}"
+  done < <(claude_settings_files)
+  (( changed )) || say "every valid settings.json has autoCompactWindow ${AUTO_COMPACT_WINDOW}"
 }
 
 # Every harness but Claude Code reads ~/.agents/skills natively. Claude Code reads
@@ -246,6 +303,7 @@ main() {
   install_skills
   link_claude_skills
   wire_question_gate
+  set_auto_compact_window
   install_tmux_plugins
   agent_sidebar_setup
   install_design_checkers

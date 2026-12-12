@@ -102,7 +102,7 @@ repos:
         entry: scripts/tests/test-agent-setup
         language: system
         pass_filenames: false
-        files: ^(scripts/(\.local/bin/(agent-setup|agent-question-gate|agent-orchestrator|hallmark-sloplint|impeccable-detect|chrome-devtools-mcp-pinned)|tests/test-agent-setup)|agents/\.agents/(design-checkers|frontend|skills/(gemini-frontend-design|ux-usability-foundations))/.*)$
+        files: ^(scripts/(\.local/bin/(agent-setup|agent-question-gate|agent-orchestrator|hallmark-sloplint|impeccable-detect|chrome-devtools-mcp-pinned)|tests/test-agent-setup)|agents/\.agents/(design-checkers|frontend|skills/(gemini-frontend-design|ux-usability-foundations|modern-web-guidance))/.*)$
 
       # A stand-in opencode that runs tmux, against a stand-in user server.
       - id: opencode-free-tests
@@ -119,6 +119,14 @@ repos:
         language: system
         pass_filenames: false
         files: ^(scripts/(\.local/bin/agent-skill-log|tests/test-skill-log|tests/fixtures/skill-calls\.jsonl)|agents/\.agents/frontend/settings\.json)$
+
+      # No npx, CLI call or URL to fetch in the guides-only modern-web-guidance skill.
+      - id: skill-offline-tests
+        name: skill-offline tests
+        entry: scripts/tests/test-skill-offline
+        language: system
+        pass_filenames: false
+        files: ^(scripts/(vendor-skill|tests/test-skill-offline|tests/fixtures/modern-web-guidance-upstream/.*)|agents/\.agents/skills/modern-web-guidance/.*)$
 
       - id: ztp-tests
         name: ztp tests

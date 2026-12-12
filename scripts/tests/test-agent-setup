@@ -62,7 +62,7 @@ export XDG_DATA_HOME="${scratch}/data"
 readonly checkers="${XDG_DATA_HOME}/design-checkers"
 readonly frontend_kit="${XDG_DATA_HOME}/frontend-kit"
 # The skills frontend workers must invoke, as this repo vendors them.
-readonly frontend_skills=(gemini-frontend-design ux-usability-foundations)
+readonly frontend_skills=(gemini-frontend-design ux-usability-foundations modern-web-guidance)
 engine_version="$(tr -d '[:space:]' <"${DOTFILES}/agents/.agents/design-checkers/impeccable/VERSION")"
 readonly engine_version
 

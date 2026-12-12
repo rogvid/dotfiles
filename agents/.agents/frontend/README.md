@@ -11,7 +11,7 @@ Frontend development and frontend review workers get three things no other sessi
 | --- | --- | --- |
 | `mcp.json` | The Chrome DevTools MCP server, started by `chrome-devtools-mcp-pinned` | `chrome-devtools-mcp` 1.14.0 in `package-lock.json` here, sha512 integrity included |
 | `settings.json` | A PostToolUse hook on the Skill tool that runs `agent-skill-log` | this repo |
-| The skills | `gemini-frontend-design` and `ux-usability-foundations`, vendored like `hallmark` | each skill's `UPSTREAM` file names its commit |
+| The skills | `gemini-frontend-design`, `ux-usability-foundations` and `modern-web-guidance` (guides only, see below), vendored like `hallmark` | each skill's `UPSTREAM` file names its commit |
 
 The skills are global, in `~/.agents/skills`, because a skill costs nothing until it is invoked.
 The server and the hook are not: only the launch line below passes them.
@@ -59,12 +59,38 @@ To check a worker's report, find its session id in `~/.claude/projects/<project>
 ## Moving a pin
 
 - A skill: `scripts/vendor-skill <skill> <commit-sha>`, then read `git diff` of the skill before committing, as for any third-party code.
+  For `modern-web-guidance`, follow its own steps below.
 - The server: change the version in `package.json`, run `npm install --package-lock-only --ignore-scripts` here, read what the new version sends out (its README and `out/Default/gen/src`), then run `chrome-devtools-mcp-pinned --install` and `scripts/check-devtools-quiet`.
   Pick a release at least two weeks old, as `mise.toml` does for tools.
 
-## Left out
+## modern-web-guidance
 
-`modern-web-guidance` (GoogleChrome/modern-web-guidance) was asked for too and is not installed.
-Its SKILL.md has the agent run `npx -y modern-web-guidance@latest` for every search, so it fetches unpinned code at each use.
-That CLI also sends each search query, the guide ids it returns, the agent's name and the OS to `play.googleapis.com` unless telemetry is turned off.
-Whether to leave it out or vendor its static guides behind a SKILL.md of our own is Rogvi's decision.
+`modern-web-guidance` (GoogleChrome/modern-web-guidance, Apache-2.0) is installed as its guides only, with a SKILL.md of our own.
+Upstream's SKILL.md has the agent run `npx -y modern-web-guidance@latest search|retrieve` for every search, so it fetches unpinned code at each use.
+That CLI (npm 1.0.4) also sends each search query, the guide ids it returns, the agent's name and the OS to `play.googleapis.com` unless `DISABLE_TELEMETRY=1`.
+Our copy keeps the upstream skill's name and guidance and has the agent find the guides with `rg` and read them as files.
+
+`scripts/vendor-skill modern-web-guidance <commit-sha>` does the copy:
+
+- It copies only `skills/modern-web-guidance/guides/`, and stops if anything in it is not a Markdown file.
+- It keeps the SKILL.md already in the repo and never takes upstream's.
+- The guides point to each other with ``(via `npx -y modern-web-guidance@latest retrieve "<id>"`)``; it rewrites each to the other guide's local path, and stops on an id that matches no guide or two.
+  Each changed guide gets a first line saying so, as Apache-2.0 asks of changed files.
+- It copies the repository's `LICENSE` in next to the guides; upstream has no NOTICE file.
+- It runs `scripts/tests/test-skill-offline` on the copy, and leaves the old one in place if that fails.
+
+`scripts/tests/test-skill-offline` fails on any `npx` or other package runner, any call of the CLI (`modern-web-guidance@<version>`, a subcommand, `modern-web.mjs`, `legacy-scan`), the telemetry host, `curl` or `wget`, any URL in the SKILL.md, and any file but the SKILL.md, `UPSTREAM`, `LICENSE` and Markdown guides.
+URLs and `npm install` lines inside the guides' code samples are code for the app being built and are allowed.
+Run with no arguments, it also proves it still catches upstream's own lines (`scripts/tests/fixtures/modern-web-guidance-upstream/SKILL.md`) and one made-up skill per rule.
+Give it a path to check anything else, such as upstream's SKILL.md: it exits 1 and prints each finding as `path:line`.
+
+### Moving to a newer upstream commit
+
+1. See what changed: `gh api repos/GoogleChrome/modern-web-guidance/compare/<old>...<new> --jq '.files[] | "\(.status) \(.filename)"'`.
+2. Read upstream's `skills/modern-web-guidance/SKILL.md` at the new commit in full (`gh api 'repos/GoogleChrome/modern-web-guidance/contents/skills/modern-web-guidance/SKILL.md?ref=<new>' -H 'Accept: application/vnd.github.raw'`).
+   Carry any new guidance into our SKILL.md, without its CLI commands, and keep the line that says why ours differs.
+3. Look for a new way in for code or the network: a file in the skill folder that is not a guide, a new CLI command or flag, a new kind of cross-reference in the guides that the rewrite does not know, and a changed `LICENSE` or a new `NOTICE`.
+   If upstream ever ships the CLI's source in the repo, read its telemetry code again (in 1.0.4: `modern-web.mjs` lines 770-830 and `watchdog/main.js` lines 13 and 74 of the npm package).
+4. Run `scripts/vendor-skill modern-web-guidance <new-commit-sha>`; it runs the offline test before it replaces anything.
+   If the rewrite stops on a reference it does not know, teach `rewrite_guide_references` in `scripts/vendor-skill` the new form; never edit a guide by hand.
+5. Read `git diff -- agents/.agents/skills/modern-web-guidance`, run `mise run test`, and commit.

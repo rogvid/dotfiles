@@ -65,5 +65,6 @@ run = [
   "scripts/tests/test-agent-setup",
   "scripts/tests/test-opencode-free",
   "scripts/tests/test-skill-log",
+  "scripts/tests/test-skill-offline",
   "scripts/tests/test-ztp",
 ]

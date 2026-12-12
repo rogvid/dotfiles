@@ -30,8 +30,9 @@ kunchenguid/lavish-axi           lavish
 #   daymade/claude-code-skills   ui-designer
 #
 # Fetches its CLI unpinned (npx @latest) at every use, and that CLI sends each search
-# to Google unless told not to; left out on 2026-12-12 until Rogvi decides
-# (~/.agents/frontend/README.md, "Left out"):
+# to Google unless told not to. Its guides are vendored instead, with a SKILL.md of
+# our own that reads them as local files (~/.agents/frontend/README.md,
+# "modern-web-guidance"), so never install it from here:
 #   GoogleChrome/modern-web-guidance   modern-web-guidance
 #
 # Works against a curated setup by design:

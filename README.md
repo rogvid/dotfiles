@@ -55,7 +55,7 @@ Nothing else needs setting up by hand:
 
 ### Frontend workers
 
-Frontend development and review workers get two vendored skills, `gemini-frontend-design` and `ux-usability-foundations` (in `~/.agents/skills` like Hallmark, updated with `scripts/vendor-skill`), plus a pinned, quiet Chrome DevTools MCP server and a log of their Skill tool calls.
+Frontend development and review workers get three vendored skills, `gemini-frontend-design`, `ux-usability-foundations` and a guides-only `modern-web-guidance` that never reaches the network (in `~/.agents/skills` like Hallmark, updated with `scripts/vendor-skill`), plus a pinned, quiet Chrome DevTools MCP server and a log of their Skill tool calls.
 The server and the log come only from the launch line, never from a global setting.
 Hugin starts such a worker with:
 

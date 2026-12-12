@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Run Impeccable's local `detect` checker (github.com/pbakaus/impeccable, Apache 2.0)
-# from the engine version commit fd00b34 pins, with telemetry off. Impeccable is not
-# installed as a skill: this runs only the checker, never its other verbs.
+# from the engine version the vendored Impeccable skill pins, with telemetry off.
+# This runs only the checker, never the engine's other verbs; the skill's own
+# launcher (agents/.agents/skills/impeccable/scripts/impeccable) runs the same engine.
 #
 #   impeccable-detect --install      download the engine, refuse it unless its sha256
 #                                    matches the pinned engine-checksums.txt
@@ -13,7 +14,7 @@ set -euo pipefail
 self="$(realpath "$0")"
 repo="$(cd "$(dirname "${self}")/../../.." && pwd)"
 readonly self repo
-readonly pin="${repo}/agents/.agents/design-checkers/impeccable"
+readonly pin="${repo}/agents/.agents/skills/impeccable/scripts"
 readonly manifest="${pin}/engine-checksums.txt"
 version="$(tr -d '[:space:]' <"${pin}/VERSION")"
 readonly version

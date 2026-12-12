@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# Impeccable's launcher, as dotfiles installs the skill. It replaces upstream's
+# scripts/impeccable (Apache-2.0, github.com/pbakaus/impeccable), which downloads the
+# engine into the home folder on first use; this one never downloads anything.
+#
+#   <skill>/scripts/impeccable <verb> [args...]
+#
+# It runs only the engine that agent-setup installed (impeccable-detect --install),
+# for the VERSION next to this file, and only if its sha256 matches
+# engine-checksums.txt here. Then, for the engine and everything it starts:
+#   - Impeccable's telemetry, update check, staleness cache, sign-in offer, account
+#     sync and taste sync are off, and its edit hook never runs.
+#   - HOME is a folder of the engine's own (~/.local/state/impeccable-skill/home), so
+#     what it keeps "in the home folder" (seed salt, decision-page roots, caches)
+#     never lands in ~/.impeccable, and no harness config dir is visible to it.
+#   - The browser is Playwright's headless shell, which has none of Chrome's own
+#     calls to Google.
+#   - Verbs that download, send, or edit harness settings are refused; see refuse().
+#
+# How-to: ~/.agents/frontend/README.md, "Impeccable (trial)".
+set -euo pipefail
+
+# The path as called, symlinks kept, as upstream's launcher does: through
+# ~/.claude/skills/impeccable the engine knows which harness runs it.
+scripts_dir="$(cd "$(dirname "$0")" && pwd)"
+self="${scripts_dir}/$(basename "$0")"
+readonly self scripts_dir
+skill_dir="$(dirname "${scripts_dir}")"
+readonly skill_dir
+readonly real_home="${HOME}"
+version="$(tr -d '[:space:]' <"${scripts_dir}/VERSION")"
+readonly version
+readonly engine="${XDG_DATA_HOME:-${real_home}/.local/share}/design-checkers/impeccable/${version}/impeccable"
+readonly state="${XDG_STATE_HOME:-${real_home}/.local/state}/impeccable-skill"
+
+# Exit 3 with the reason, so the agent can say the step is off and carry on.
+refuse() {
+  echo "impeccable: \`$*\` is off in this install: ${reason}. Say so in one line and continue without it; never fetch the engine or Impeccable's npm package." >&2
+  exit 3
+}
+
+verb="${1:-}"
+action="${2:-}"
+reason=""
+case "${verb}" in
+  context | signals | context-signals | detect | detect-csp | ignores | ignore | \
+    shot | first-viewport | motion-capture | critique-storage | audit-storage | \
+    surface-brief | concept-seed | serve-question | design-compact | doctor | \
+    engine-probe | --help | -h) ;;
+  live | live-*) ;;
+  hooks | hook-admin)
+    case "${action}" in
+      status | off | ignore-rule | ignore-file | ignore-value) ;;
+      *) reason="it writes the design hook into harness settings files" ;;
+    esac
+    ;;
+  font-fetch | font-match) reason="it downloads fonts from fonts.googleapis.com and fonts.gstatic.com" ;;
+  generate-image) reason="it sends prompts and images to api.openai.com" ;;
+  foundations) reason="it fetches the project's live site and the npm registry" ;;
+  world) reason="it reads a world from the impeccable.style account service" ;;
+  build-phase | comp-spec | comp-diff | component-review | embed-prompt)
+    reason="the comp-led build path needs image generation, and its scaffold page links Google Fonts" ;;
+  pin) reason="it writes shortcut skills into harness folders" ;;
+  hook | hook-before-edit) reason="the design hook is not wired in this install" ;;
+  "") reason="no verb given" ;;
+  *) reason="only the verbs the skill's local workflow needs are on" ;;
+esac
+[[ -z "${reason}" ]] || refuse "$@"
+
+case "$(uname -s)-$(uname -m)" in
+  Linux-x86_64) asset=impeccable-linux-x64 ;;
+  Linux-aarch64 | Linux-arm64) asset=impeccable-linux-arm64 ;;
+  Darwin-arm64) asset=impeccable-darwin-arm64 ;;
+  Darwin-x86_64) asset=impeccable-darwin-x64 ;;
+  *) echo "impeccable: no engine for $(uname -sm)" >&2; exit 127 ;;
+esac
+readonly asset
+expected="$(awk -v v="${version}" -v a="${asset}" '$1 == v && $2 == a { print $3 }' "${scripts_dir}/engine-checksums.txt")"
+readonly expected
+[[ -n "${expected}" ]] || { echo "impeccable: no checksum for ${version} ${asset} in ${scripts_dir}/engine-checksums.txt" >&2; exit 127; }
+if [[ ! -x "${engine}" ]]; then
+  echo "impeccable: engine ${version} is not installed at ${engine}. The person can install it with agent-setup or impeccable-detect --install; never download it from here." >&2
+  exit 127
+fi
+if command -v sha256sum >/dev/null 2>&1; then
+  actual="$(sha256sum "${engine}" | cut -d' ' -f1)"
+else
+  actual="$(shasum -a 256 "${engine}" | cut -d' ' -f1)"
+fi
+readonly actual
+# Checked on every run, so a replaced binary never runs.
+if [[ "${actual}" != "${expected}" ]]; then
+  echo "impeccable: ${engine} does not match ${scripts_dir}/engine-checksums.txt; not running it" >&2
+  exit 127
+fi
+
+# Playwright's headless shell, as the DevTools kit uses. With none, a path that does
+# not exist, so a browser verb fails instead of starting a Chrome that calls Google.
+browser="${IMPECCABLE_SKILL_BROWSER:-}"
+if [[ -z "${browser}" ]]; then
+  browser="$({ find -L "${real_home}/.cache/ms-playwright" -maxdepth 3 \
+    -path '*/chromium_headless_shell-[0-9]*/chrome-headless-shell-linux64/chrome-headless-shell' \
+    -type f 2>/dev/null || true; } | sort -V | tail -n 1)"
+fi
+[[ -n "${browser}" ]] || browser="${real_home}/.cache/ms-playwright/no-headless-shell-installed"
+readonly browser
+
+mkdir -p "${state}/home"
+# The caller's Impeccable settings could point the engine at a server or another
+# binary, and the harness folders and API keys are not the engine's business.
+while IFS= read -r name; do
+  unset "${name}"
+done < <(compgen -e | grep -E '^(IMPECCABLE_|OPENAI_|PUPPETEER_)' || true)
+unset CLAUDE_CONFIG_DIR CODEX_HOME COPILOT_HOME DSH_HOME HERMES_HOME OPENCODE_CONFIG_DIR \
+  XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME MCP_STATE
+export HOME="${state}/home"
+export IMPECCABLE_HOME="${HOME}/.impeccable"
+export IMPECCABLE_SKILL_DIR="${skill_dir}"
+export IMPECCABLE_SELF="${self}"
+export IMPECCABLE_BROWSER="${browser}"
+export DO_NOT_TRACK=1
+export IMPECCABLE_NO_TELEMETRY=1
+export IMPECCABLE_NO_UPDATE_CHECK=1
+export IMPECCABLE_NO_STALENESS_CHECK=1
+export IMPECCABLE_NO_SIGN_IN_OFFER=1
+export IMPECCABLE_NO_SWITCH_SYNC=1
+export IMPECCABLE_NO_TASTE=1
+export IMPECCABLE_HOOK_DISABLED=1
+exec "${engine}" "$@"

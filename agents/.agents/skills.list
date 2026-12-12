@@ -35,6 +35,13 @@ kunchenguid/lavish-axi           lavish
 # "modern-web-guidance"), so never install it from here:
 #   GoogleChrome/modern-web-guidance   modern-web-guidance
 #
+# Its launcher downloads the engine into ~/.impeccable/bin at first use, and the engine
+# reports to impeccable.style unless told not to. It is vendored as a trial skill
+# instead, with a launcher of our own that runs the pinned engine with every network
+# switch off (~/.agents/frontend/README.md, "Impeccable (trial)"), so never install it
+# from here:
+#   pbakaus/impeccable   impeccable
+
 # Works against a curated setup by design:
 #   vercel-labs/skills  find-skills         -> exists to install more skills globally
 #

@@ -1,6 +1,6 @@
 ---
 name: frontend-kit
-description: How Hugin starts a frontend development or frontend review worker with the Chrome DevTools MCP server and the Skill-call log, what the three pieces in this folder do, and how to move the pins. Read before starting such a worker or changing the kit.
+description: How Hugin starts a frontend development or frontend review worker with the Chrome DevTools MCP server and the Skill-call log, what the three pieces in this folder do, the Impeccable trial skill, and how to move the pins. Read before starting such a worker or changing the kit.
 ---
 
 # Frontend kit
@@ -96,3 +96,45 @@ Give it a path to check anything else, such as upstream's SKILL.md: it exits 1 a
 4. Run `scripts/vendor-skill modern-web-guidance <new-commit-sha>`; it runs the offline test before it replaces anything.
    If the rewrite stops on a reference it does not know, teach `rewrite_guide_references` in `scripts/vendor-skill` the new form; never edit a guide by hand.
 5. Read `git diff -- agents/.agents/skills/modern-web-guidance`, run `mise run test`, and commit.
+
+## Impeccable (trial)
+
+`impeccable` (pbakaus/impeccable, Apache-2.0) is vendored as a trial skill: it is in `~/.agents/skills` like the others, but no brief has to name it and `web-app-stack` does not make it mandatory.
+It is upstream's `.claude/skills/impeccable` at the commit in its `UPSTREAM` file, with these changes:
+
+- `scripts/impeccable` is our own launcher.
+  Upstream's downloads the engine into `~/.impeccable/bin` the first time it runs, and its Windows twin `impeccable.cmd` is left out.
+- Ours runs only the engine `agent-setup` installs (`impeccable-detect --install`, into `~/.local/share/design-checkers/impeccable/<version>`), for the `scripts/VERSION` next to it, and only while its sha256 matches `scripts/engine-checksums.txt`.
+  Those two files are also the pin `impeccable-detect` uses, so the checker and the skill always run the same engine.
+- It sets every switch the engine has for the network: `DO_NOT_TRACK`, `IMPECCABLE_NO_TELEMETRY`, `IMPECCABLE_NO_UPDATE_CHECK`, `IMPECCABLE_NO_STALENESS_CHECK`, `IMPECCABLE_NO_SIGN_IN_OFFER`, `IMPECCABLE_NO_SWITCH_SYNC`, `IMPECCABLE_NO_TASTE`, and `IMPECCABLE_HOOK_DISABLED` for the edit hook.
+- It gives the engine a home of its own, `~/.local/state/impeccable-skill/home`, because the engine keeps its seed salt, decision-page roots and caches in `$HOME/.impeccable`.
+  It removes the caller's `IMPECCABLE_*`, `OPENAI_*` and harness-folder variables (`CLAUDE_CONFIG_DIR` and the rest), so the engine can reach no other server and no real harness settings.
+- The browser is Playwright's headless shell, as for the DevTools server; with none installed, browser verbs fail instead of starting a Chrome that calls Google.
+- It refuses, with exit 3 and a line the agent can relay, every verb that downloads or sends (`font-fetch` and `font-match` use Google Fonts, `generate-image` uses OpenAI, `foundations` fetches the project's live site and npm, `world` asks the account service), the comp-led build tools (`build-phase`, `comp-spec`, `comp-diff`, `component-review`, `embed-prompt`: they need image generation, and the scaffold page links Google Fonts), and every verb that edits harness settings (`pin`, `hooks on`, `hooks reset`).
+  Any verb not on its list is refused too.
+- `SKILL.md` starts with a paragraph saying all this, and the four reference lines that told the agent to run `npx impeccable` say what this install does instead.
+  Each changed file says so in its first line, as Apache-2.0 asks.
+- `scripts/data/` (a font catalog only `font-match` reads) is left out; upstream's `LICENSE` and `NOTICE.md` are copied in.
+
+What a trial loses: design directions come from the engine's local seed (`source: degraded`, no catalog challengers), there is no comp-led build path, and the design hook is never wired, so the agent runs `detect` itself as `impeccable context` asks.
+
+`scripts/tests/test-impeccable-offline` (in `mise run test`, a pre-commit hook and CI) fails on a launcher that could fetch the engine (curl, wget, a release URL, `IMPECCABLE_BIN`, `~/.impeccable/bin`, an `impeccable` on PATH), on a missing switch, on any package runner or fetcher in the skill's text, and on any file that is not part of the skill.
+It also runs the launcher against a stand-in engine: refused verbs must never reach it, allowed ones must get every switch and the engine's own home, and neither a replaced nor a missing engine may run or fetch anything.
+With no arguments it proves it still catches upstream's launcher (`scripts/tests/fixtures/impeccable-upstream/impeccable`) and one made-up skill per rule.
+
+`scripts/check-impeccable-quiet` proves the real engine is quiet.
+It runs the verbs an agent runs on a small page through the installed skill, in an unprivileged network namespace whose every outgoing packet is logged, with a scratch `HOME` and the real home read-only.
+It exits 0 only when nothing but the kernel's own ARP and IPv6 link-local packets left, every verb exited as expected, and nothing was written outside the project and the engine's own home.
+
+### Moving to a newer upstream commit
+
+1. See what changed in the skill and in the engine: `gh api repos/pbakaus/impeccable/compare/<old>...<new> --jq '.files[] | "\(.status) \(.filename)"'`, and look at `.claude/skills/impeccable/`, `ENGINE_VERSION` and `crates/`.
+2. Read every changed file under `.claude/skills/impeccable/` in full.
+   Look for a new verb the text runs, a new `npx` or URL, a new file under `scripts/`, and a changed `LICENSE` or `NOTICE.md`.
+3. If the engine version moved, read what the new engine sends: every `ureq` call site under `crates/` (the update check in `crates/context/src/context_cli.rs`, the roll and choice ping in `concept_seed.rs`, the account service in `crates/account/`, `font_fetch.rs`, `generate_image.rs`, `crates/cli/src/foundations/`), the switches that gate them (`crates/context/src/telemetry.rs`, `crates/account/src/sign_in_offer.rs`), and every use of the home folder (`homedir(` and `IMPECCABLE_HOME`).
+   Add any new switch to the launcher and the test, and any new network verb to the launcher's refused list.
+4. Run `scripts/vendor-skill impeccable <new-commit-sha>`.
+   It stops on a file under `scripts/` it does not know and on a reference line it can no longer rewrite; teach it the new form, never edit the copy by hand.
+   It runs `scripts/tests/test-impeccable-offline` before it replaces anything.
+5. Run `impeccable-detect --install`, then `scripts/check-impeccable-quiet`, then `mise run test`.
+6. Read `git diff -- agents/.agents/skills/impeccable` and commit.

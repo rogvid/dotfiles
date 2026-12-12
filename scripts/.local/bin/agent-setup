@@ -202,7 +202,8 @@ install_design_checkers() {
   elif would "hallmark-sloplint --install"; then
     hallmark-sloplint --install | sed 's/^/  /'
   fi
-  version="$(tr -d '[:space:]' <"${pin}/impeccable/VERSION")"
+  # The engine pin is the vendored Impeccable skill's own; its launcher runs this engine too.
+  version="$(tr -d '[:space:]' <"${DOTFILES}/agents/.agents/skills/impeccable/scripts/VERSION")"
   if [[ -x "${data}/impeccable/${version}/impeccable" ]]; then
     say "present  impeccable engine ${version}"
   elif would "impeccable-detect --install"; then

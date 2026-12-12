@@ -56,6 +56,7 @@ Nothing else needs setting up by hand:
 ### Frontend workers
 
 Frontend development and review workers get three vendored skills, `gemini-frontend-design`, `ux-usability-foundations` and a guides-only `modern-web-guidance` that never reaches the network (in `~/.agents/skills` like Hallmark, updated with `scripts/vendor-skill`), plus a pinned, quiet Chrome DevTools MCP server and a log of their Skill tool calls.
+Impeccable is vendored as a trial skill beside them: upstream's skill with a launcher of our own that runs the engine `impeccable-detect` installs, sends nothing and downloads nothing ([how-to](agents/.agents/frontend/README.md#impeccable-trial)).
 The server and the log come only from the launch line, never from a global setting.
 Hugin starts such a worker with:
 

@@ -63,7 +63,10 @@ readonly checkers="${XDG_DATA_HOME}/design-checkers"
 readonly frontend_kit="${XDG_DATA_HOME}/frontend-kit"
 # The skills frontend workers must invoke, as this repo vendors them.
 readonly frontend_skills=(gemini-frontend-design ux-usability-foundations modern-web-guidance)
-engine_version="$(tr -d '[:space:]' <"${DOTFILES}/agents/.agents/design-checkers/impeccable/VERSION")"
+# Every skill this repo vendors: the frontend skills and the Impeccable trial skill,
+# whose scripts/VERSION is also the engine pin impeccable-detect installs.
+readonly vendored_skills=("${frontend_skills[@]}" impeccable)
+engine_version="$(tr -d '[:space:]' <"${repo}/agents/.agents/skills/impeccable/scripts/VERSION")"
 readonly engine_version
 
 for skill in agent-sidebar grilling; do
@@ -71,12 +74,12 @@ for skill in agent-sidebar grilling; do
     printf -- '---\nname: %s\n---\n' "${skill}" >"${pool}/${skill}/SKILL.md"
 done
 mkdir -p "${pool}/not-a-skill"
-for skill in "${frontend_skills[@]}"; do
+for skill in "${vendored_skills[@]}"; do
     cp -R "${repo}/agents/.agents/skills/${skill}" "${pool}/"
 done
 git init -q "${DOTFILES}"
 git -C "${DOTFILES}" add agents/.agents/skills/agent-sidebar
-for skill in "${frontend_skills[@]}"; do
+for skill in "${vendored_skills[@]}"; do
     git -C "${DOTFILES}" add "agents/.agents/skills/${skill}"
 done
 
@@ -197,7 +200,7 @@ check "and the run says why it was skipped" contains "${out}" "skipped  ${claude
 check "a link to a removed pool skill is pruned" not test -L "${claude}/gone"
 check "an unrelated broken link is left alone" test -L "${claude}/elsewhere"
 check "Claude Code's synced dir is left alone" test -d "${work}/synced"
-for skill in "${frontend_skills[@]}"; do
+for skill in "${vendored_skills[@]}"; do
     check "the vendored ${skill} is linked into ~/.claude" links_to_pool "${claude}/${skill}" "${skill}"
     check "and into an account's config dir" links_to_pool "${work}/${skill}" "${skill}"
     check "and its SKILL.md names it" grep -q "^name: ${skill}\$" "${work}/${skill}/SKILL.md"

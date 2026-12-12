@@ -63,6 +63,7 @@ description = "Run the repo's own tests"
 run = [
   "scripts/tests/test-agent-orchestrator",
   "scripts/tests/test-agent-setup",
+  "scripts/tests/test-impeccable-offline",
   "scripts/tests/test-opencode-free",
   "scripts/tests/test-skill-log",
   "scripts/tests/test-skill-offline",

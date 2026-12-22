@@ -16,6 +16,7 @@ Project configuration takes precedence over this file.
 - Fix a bug by first reproducing it end to end, as a user would meet it, so the fix solves the real problem.
 - Hold a high bar: in end-to-end tests be picky about the UI down to the pixel; fix lint, failing tests and flaky tests.
 - Project environments: `mise`. Python environments, packages and one-off scripts: `uv`.
+- Before writing Python, a command-line script or a web page, read `~/.agents/skills/code-defaults/SKILL.md`.
 
 # Other agents
 

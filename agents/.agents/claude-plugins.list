@@ -13,4 +13,4 @@ anthropics/claude-plugins-official  lua-lsp@claude-plugins-official
 anthropics/claude-plugins-official  pyright-lsp@claude-plugins-official
 anthropics/claude-plugins-official  sentry@claude-plugins-official
 anthropics/claude-plugins-official  typescript-lsp@claude-plugins-official
-kepano/obsidian-skills              obsidian@obsidian-skills
+obsidianmd/obsidian-skills          obsidian@obsidian-skills

@@ -280,7 +280,7 @@ check "--check names the preferences a file lacks, not the ones it has" \
     contains "${out}" "would: add agentPushNotifEnabled, effortLevel, feedbackDrafts, skipWorkflowUsageWarning, tui to ${settings}"
 check "--check adds no preference" cmp -s "${settings}" "${scratch}/settings.no-defaults"
 check "--check reports a missing plugin" \
-    contains "${out}" "would: claude plugin install obsidian --marketplace kepano/obsidian-skills"
+    contains "${out}" "would: claude plugin install obsidian --marketplace obsidianmd/obsidian-skills"
 check "--check installs no plugin" not test -e "${plugin_installs}"
 
 out="$(CLAUDE_CONFIG_DIR="${HOME}/.claude-work" agent-setup 2>&1)"

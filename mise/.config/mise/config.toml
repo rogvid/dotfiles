@@ -23,6 +23,7 @@ glow = "latest"
 jj = "latest"
 node = "latest"
 "npm:agent-browser" = "latest"
+"npm:@earendil-works/pi-coding-agent" = "latest" # pi, the third agent beside Claude Code and codex
 # Not npm:terminal-browser, which is an unrelated package. The repo also
 # publishes electron-v* and pixel-v* releases; without the prefix mise lists
 # electron-v44.x as a version of this tool.

@@ -52,7 +52,7 @@ check "the daemons env declares all six" same "$(declared daemons)" \
 
 # The hook is all that keeps the daemons from starting, so the command
 # the README gives must run it. mise runs pre-packages before the packages.
-runs_hook() {
+runs_hooks() {
     local plan
     plan="$(
         cd "${scratch}/empty"
@@ -60,9 +60,9 @@ runs_hook() {
             MISE_TRUSTED_CONFIG_PATHS="${repo}" \
             mise bootstrap --only packages --dry-run 2>&1
     )" || return
-    [[ "${plan}" == *mask-new-daemons* ]]
+    [[ "${plan}" == *mask-new-daemons*join-docker-group* ]]
 }
-check "the documented command runs the masking hook" runs_hook
+check "the documented command masks first and joins the group last" runs_hooks
 
 # Stand-ins that record the call instead of making it.
 printf '#!/bin/sh\necho "$*" >>"%s/calls"\n' "${scratch}" >"${scratch}/bin/systemctl"
@@ -98,6 +98,27 @@ echo 'deb [signed-by=/k.gpg] https://download.docker.com/linux/ubuntu noble stab
     >"${old}/etc/apt/sources.list.d/docker.list"
 refused() { ! hook "$1" >/dev/null && [[ ! -e "${scratch}/calls" ]] && grep -q 'docker\.list' "${scratch}/error"; }
 check "an apt source from elsewhere stops the run, by name" refused "${old}"
+
+# A stand-in `id` for a user with the groups in $GROUPS_NOW.
+cat >"${scratch}/bin/id" <<'EOF'
+#!/bin/sh
+case $1 in -un) echo "$USER_NOW" ;; -nG) echo "$GROUPS_NOW" ;; esac
+EOF
+printf '#!/bin/sh\necho "$*" >>"%s/calls"\n' "${scratch}" >"${scratch}/bin/usermod"
+chmod +x "${scratch}/bin/id" "${scratch}/bin/usermod"
+# join <user> <groups>: prints the usermod call the hook makes, if any.
+join() {
+    rm -f "${scratch}/calls"
+    PATH="${scratch}/bin:${PATH}" USER_NOW="$1" GROUPS_NOW="$2" \
+        "${repo}/scripts/join-docker-group" >/dev/null
+    cat "${scratch}/calls" 2>/dev/null || true
+}
+check "you join the docker group and keep your others" same "$(join someone "someone sudo")" \
+    "--append --groups docker someone"
+check "a member is left alone" same "$(join someone "someone docker sudo")" ""
+check "a group that only looks like it does not count" same "$(join someone "someone docker-users")" \
+    "--append --groups docker someone"
+check "root is left alone" same "$(join root root)" ""
 
 printf '\n%s/%s passed\n' "$((total - failures))" "${total}"
 ((failures == 0))

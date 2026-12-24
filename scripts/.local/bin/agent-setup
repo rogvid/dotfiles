@@ -8,7 +8,7 @@
 #   agent-setup            install what is missing
 #   agent-setup --check    report what would change, touch nothing
 #
-# Safe to re-run. Links only the skill adapters Claude Code needs, adds the
+# Safe to re-run. Installs Claude Code, links only the skill adapters it needs, adds the
 # AskUserQuestion hook and autoCompactWindow to each Claude Code settings.json,
 # runs the agent-sidebar plugin's agent-sidebar-setup and installs the pinned
 # design checkers and the frontend workers' DevTools MCP server - run
@@ -27,6 +27,23 @@ would() { (( CHECK )) && { say "would: $*"; return 1; }; return 0; }
 
 require_cmd() {
   command -v "$1" >/dev/null 2>&1 || { echo "missing required command: $1" >&2; exit 1; }
+}
+
+# Claude Code's own installer puts the binary in ~/.local/bin and keeps it updated from
+# there, so only that path counts as installed. Running it, rather than testing that it
+# exists, also catches an install that broke off.
+install_claude_code() {
+  local claude="${HOME}/.local/bin/claude" version
+  head_ "Claude Code"
+  if version="$("$claude" --version 2>/dev/null)"; then
+    say "present  ${version}"
+    return
+  fi
+  say "not installed"
+  would "curl -fsSL https://claude.ai/install.sh | bash" || return 0
+  curl -fsSL https://claude.ai/install.sh | bash
+  version="$("$claude" --version)" || { echo "claude --version fails after the install" >&2; return 1; }
+  say "installed ${version} - run 'claude' once to log in"
 }
 
 install_peon_ping() {
@@ -298,6 +315,7 @@ main() {
   require_cmd curl
   require_cmd npx
   (( CHECK )) && echo "check mode - nothing will be modified"
+  install_claude_code
   install_peon_ping
   install_skills
   link_claude_skills

@@ -38,12 +38,14 @@ Clones use https; switch with `git remote set-url origin git@github.com:rogvid/d
 It first installs Claude Code with [its own installer](https://code.claude.com/docs/en/setup), which puts `claude` in `~/.local/bin` and updates it from there.
 It installs TPM and the tmux plugins `.tmux.conf` lists, among them [agent-sidebar](https://github.com/rogvid/agent-sidebar): the sidebar on M-2, `agent-scan`, `agent-msg` and `git-wt`.
 Then it runs the plugin's own `agent-sidebar-setup`, which links its skill and television channels and puts `agent-usage-tap` in front of each Claude account's statusline.
+Where the plugin is installed, `agent-setup` also adds the `WorktreeCreate` hook that lets `claude --worktree` make its worktree with `git-wt`, unless a `settings.json` has such a hook already.
 Last it installs the pinned design checkers, `hallmark-sloplint` and `impeccable-detect` ([how-to](agents/.agents/design-checkers/README.md)); the Hallmark skill itself is vendored and updated with `scripts/vendor-skill hallmark <commit>`.
 It also installs the pinned Chrome DevTools MCP server that only frontend workers start (below).
 `settings.json` is Claude Code's own and not in this repo, so `agent-setup` merges the two settings this repo owns into each Claude account's file: the AskUserQuestion hook and `autoCompactWindow` 500000.
 That is one value for every account, so no launch line needs to pass `--settings` for it.
 Claude Code compacts about 33k tokens below the window ([model-config.md](https://code.claude.com/docs/en/model-config.md) lines 989 and 993: a 400k window compacts at about 367k, a 1M window at about 967k), so sessions compact near 467k.
 It also adds the preferences in [`claude-settings.json`](agents/.agents/claude-settings.json) (theme, effort level and the like) to a file that lacks them, and never changes one that is set.
+It adds deny rules that keep Claude from reading `.env` and `deployment_secrets/*/secrets.json` in a project, and never removes a rule.
 The plugins in [`claude-plugins.list`](agents/.agents/claude-plugins.list) are installed into `~/.claude` only.
 Run it once after `mise bootstrap`; `agent-setup --check` shows what it would do.
 Then log in to claude once on each account you use.
@@ -136,6 +138,8 @@ Every managed path is a symlink into this repo, so editing a config anywhere is 
 | Bring a machine up to date | `git -C ~/.dotfiles pull`, then `mise bootstrap` |
 | Work on agent-sidebar | Replace `~/.tmux/plugins/agent-sidebar` with a link to its checkout (`ln -sfn <checkout>/main ~/.tmux/plugins/agent-sidebar`), then `tmux source ~/.tmux.conf` |
 
+The tools are set up for zsh; in bash, `mise x -- <command>` finds them, for example `mise x -- git-wt list`.
+
 A desktop app also needs a launcher: copy one of the templates in `desktop/` and add a `mode = "template"` entry to `[dotfiles]` in `config.desktop.toml`.
 
 ## Docker and Tailscale
@@ -150,6 +154,10 @@ mise -E daemons bootstrap --only packages
 Use only this command: `mise -E daemons bootstrap packages apply` and `--no-hooks` skip the step that masks the units, so both daemons would start.
 
 Their units are masked, so nothing runs until you say so.
+
+It also adds you to the `docker` group, so that `docker` needs no `sudo` from your next login on.
+**That group is as good as root**: whoever is in it can start a container that mounts the whole disk and change any file, without a password, and so can every program and agent you run.
+To leave it, run `sudo gpasswd -d "$USER" docker`; the next install adds you again.
 In WSL, start them in one distro only: all distros share one network.
 
 ```bash

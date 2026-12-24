@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Runs after the packages of mise/.config/mise/config.daemons.toml.
+#
+# Adds you to the docker group, which docker-ce creates, so that `docker` works
+# without sudo. Membership is as good as root: README.md says why.
+
+set -euo pipefail
+
+user="$(id -un)"
+readonly user
+# Root needs no group, and a member needs no second go. Asking by name reads
+# the account itself, not the groups this session started with.
+[[ "${user}" == root ]] && exit 0
+[[ " $(id -nG "${user}") " == *" docker "* ]] && exit 0
+
+sudo usermod --append --groups docker "${user}"
+printf 'join-docker-group: %s joined the docker group; it counts from your next login (in WSL: wsl.exe --terminate <distro>)\n' "${user}"

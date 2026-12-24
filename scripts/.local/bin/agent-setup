@@ -254,6 +254,35 @@ set_auto_compact_window() {
   (( changed )) || say "every valid settings.json has autoCompactWindow ${AUTO_COMPACT_WINDOW}"
 }
 
+# Files that hold secrets, which Claude must not read in any project. Rules are only
+# ever added: what else a file denies or allows is the user's.
+readonly SECRET_DENY_RULES='["Read(./.env)", "Read(./deployment_secrets/*/secrets.json)"]'
+
+deny_secret_files() {
+  head_ "deny rules for secret files -> Claude Code settings"
+  settings_jq_usable || return 0
+  local settings real current missing updated changed=0
+  while IFS=$'\t' read -r settings real; do
+    current="$(read_settings "$real")" || { say "skipped  ${settings} - cannot read it"; continue; }
+    if ! jq -e 'type == "object"
+        and ((.permissions // {}) | type == "object")
+        and ((.permissions.deny // []) | type == "array")' <<<"$current" >/dev/null 2>&1; then
+      say "skipped  ${settings} - not a valid settings file"
+      continue
+    fi
+    missing="$(jq -r --argjson rules "$SECRET_DENY_RULES" \
+      '$rules - (.permissions.deny // []) | join(", ")' <<<"$current")"
+    [[ -n "$missing" ]] || continue
+    changed=1
+    would "deny ${missing} in ${settings}" || continue
+    updated="$(jq --argjson rules "$SECRET_DENY_RULES" \
+      '.permissions.deny = (.permissions.deny // []) + ($rules - (.permissions.deny // []))' <<<"$current")"
+    write_settings "$real" "$updated"
+    say "denied   ${missing} in ${settings}"
+  done < <(claude_settings_files)
+  (( changed )) || say "every valid settings.json has them"
+}
+
 # Preferences a new machine starts with. Only keys a file lacks are added, because
 # Claude Code writes the user's own choices (/theme, /effort) to the same file.
 add_default_settings() {
@@ -384,6 +413,39 @@ agent_sidebar_setup() {
   fi
 }
 
+# With this hook `claude --worktree` makes its worktree through the plugin's git-wt, as the
+# sidebar does. Claude Code creates no worktree when the hook fails, so it is wired only
+# where the plugin is, and a WorktreeCreate hook that is already there stays the only one.
+# shellcheck disable=SC2016 # $HOME is for the shell that runs the hook
+readonly WORKTREE_HOOK_COMMAND='"$HOME/.tmux/plugins/agent-sidebar/bin/claude-worktree-create"'
+
+wire_worktree_hook() {
+  head_ "WorktreeCreate hook -> Claude Code settings"
+  if [[ ! -x "${HOME}/.tmux/plugins/agent-sidebar/bin/claude-worktree-create" ]]; then
+    say "skipped - needs the agent-sidebar plugin in ~/.tmux/plugins"
+    return 0
+  fi
+  settings_jq_usable || return 0
+  local settings real current updated changed=0
+  while IFS=$'\t' read -r settings real; do
+    current="$(read_settings "$real")" || { say "skipped  ${settings} - cannot read it"; continue; }
+    if ! jq -e 'type == "object"
+        and ((.hooks // {}) | type == "object")
+        and ((.hooks.WorktreeCreate // []) | type == "array")' <<<"$current" >/dev/null 2>&1; then
+      say "skipped  ${settings} - not a valid settings file"
+      continue
+    fi
+    jq -e '.hooks.WorktreeCreate // [] | length > 0' <<<"$current" >/dev/null && continue
+    changed=1
+    would "add the WorktreeCreate hook to ${settings}" || continue
+    updated="$(jq --arg command "$WORKTREE_HOOK_COMMAND" \
+      '.hooks.WorktreeCreate = [{hooks: [{type: "command", command: $command}]}]' <<<"$current")"
+    write_settings "$real" "$updated"
+    say "added    ${settings}"
+  done < <(claude_settings_files)
+  (( changed )) || say "every valid settings.json has one"
+}
+
 # The checkers design work runs (~/.agents/design-checkers/README.md), each from the
 # pin dotfiles keeps: puppeteer-core for Hallmark's render tier, Impeccable's engine.
 install_design_checkers() {
@@ -447,10 +509,12 @@ main() {
   link_claude_skills
   wire_question_gate
   set_auto_compact_window
+  deny_secret_files
   add_default_settings
   install_claude_plugins
   install_tmux_plugins
   agent_sidebar_setup
+  wire_worktree_hook
   install_design_checkers
   install_frontend_kit
   report_undeclared

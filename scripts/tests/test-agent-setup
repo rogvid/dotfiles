@@ -192,7 +192,7 @@ gate_entries() {
     jq '[.hooks.PreToolUse[] | select(.matcher == "AskUserQuestion")] | length' "$1"
 }
 others() {
-    jq -S 'del(.hooks.PreToolUse[] | select(.matcher == "AskUserQuestion")) | del(.autoCompactWindow)' "$1"
+    jq -S 'del(.hooks.PreToolUse[] | select(.matcher == "AskUserQuestion")) | del(.autoCompactWindow, .permissions)' "$1"
 }
 check "the hook is added once" same "$(gate_entries "${settings}")" 1
 check "every other key keeps its value" \
@@ -308,6 +308,27 @@ rm "${plugin_installs}"
 out="$(agent-setup 2>&1)"
 check "a second run installs no plugin" not test -e "${plugin_installs}"
 check "and leaves the settings alone" cmp -s "${settings}" "${scratch}/settings.defaults"
+
+# The deny rules for secret files: the first run above added them to a file without
+# permissions. Here one of them is gone from a file with rules of its own.
+readonly secret_rules='["Read(./.env)","Read(./deployment_secrets/*/secrets.json)"]'
+deny_rules() { jq -c '.permissions.deny' "$1"; }
+check "the deny rules for secret files are added" same "$(deny_rules "${settings}")" "${secret_rules}"
+check "and no permission mode is set" same "$(jq -c '.permissions | keys' "${settings}")" '["deny"]'
+check "a settings.json made for an account has them too" \
+    same "$(deny_rules "${HOME}/.claude-fresh/settings.json")" "${secret_rules}"
+cp "${settings}" "${scratch}/settings.deny"
+jq '.permissions = {allow: ["Bash(ls)"], deny: ["Read(./mine)", "Read(./.env)"], defaultMode: "plan"}' \
+    "${scratch}/settings.deny" >"${settings}"
+cp "${settings}" "${scratch}/settings.own-rules"
+out="$(agent-setup --check 2>&1)"
+check "--check names the missing rule only" \
+    contains "${out}" "would: deny Read(./deployment_secrets/*/secrets.json) in ${settings}"
+check "--check adds no rule" cmp -s "${settings}" "${scratch}/settings.own-rules"
+agent-setup >/dev/null 2>&1
+check "a missing rule joins the ones there, and nothing else changes" same "$(jq -S . "${settings}")" \
+    "$(jq -S '.permissions.deny += ["Read(./deployment_secrets/*/secrets.json)"]' "${scratch}/settings.own-rules")"
+cp "${scratch}/settings.deny" "${settings}"
 
 # --- design checkers that are stale or missing ----------------------------------
 # For these runs npm and curl note how they ran instead of failing: npm "installs"
@@ -653,6 +674,32 @@ setup_status=0
 out="$(PATH="${skill_stubs}:${PATH}" agent-setup 2>&1)" || setup_status=$?
 check "a missing plugin alone fails the run" same "${setup_status}" 1
 cp "${scratch}/claude-plugins.list" "${plugin_list}"
+
+# The WorktreeCreate hook, which needs the plugin where TPM puts it.
+readonly worktree_script="${HOME}/.tmux/plugins/agent-sidebar/bin/claude-worktree-create"
+worktree_hooks() { jq -c '[.hooks.WorktreeCreate[]?.hooks[].command]' "$1"; }
+check "without the plugin's script no WorktreeCreate hook is added" same "$(worktree_hooks "${settings}")" "[]"
+mkdir -p "${worktree_script%/*}"
+printf '#!/bin/sh\necho "/made/by/the/hook"\n' >"${worktree_script}"
+chmod +x "${worktree_script}"
+cp "${settings}" "${scratch}/settings.no-worktree-hook"
+out="$(agent-setup --check 2>&1)"
+check "--check reports the missing WorktreeCreate hook" \
+    contains "${out}" "would: add the WorktreeCreate hook to ${settings}"
+check "--check adds no hook" cmp -s "${settings}" "${scratch}/settings.no-worktree-hook"
+agent-setup >/dev/null 2>&1
+check "the hook runs the plugin's script" \
+    same "$(sh -c "$(jq -r '.hooks.WorktreeCreate[0].hooks[0].command' "${settings}")")" "/made/by/the/hook"
+check "with no path of this machine in it" \
+    not contains "$(worktree_hooks "${settings}")" "${HOME}"
+check "and nothing else changes" same "$(jq -S 'del(.hooks.WorktreeCreate)' "${settings}")" \
+    "$(jq -S . "${scratch}/settings.no-worktree-hook")"
+jq '.hooks.WorktreeCreate = [{hooks: [{type: "command", command: "own-hook"}]}]' \
+    "${scratch}/settings.no-worktree-hook" >"${settings}"
+agent-setup >/dev/null 2>&1
+check "a WorktreeCreate hook that is there stays the only one" \
+    same "$(worktree_hooks "${settings}")" '["own-hook"]'
+cp "${scratch}/settings.no-worktree-hook" "${settings}"
 
 rm -r "${plugin}"
 out="$(agent-setup --check 2>&1 || true)"

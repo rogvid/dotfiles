@@ -147,6 +147,14 @@ repos:
         pass_filenames: false
         files: ^(mise/\.config/mise/config\.toml|zsh/\.zshrc|scripts/tests/test-zsh-setup)$
 
+      # One relay per socket, with a stand-in socat in a scratch home.
+      - id: ssh-relay-tests
+        name: ssh-relay tests
+        entry: scripts/tests/test-ssh-relay
+        language: system
+        pass_filenames: false
+        files: ^(wsl/ssh-relay|scripts/tests/test-ssh-relay)$
+
       - id: ztp-tests
         name: ztp tests
         entry: scripts/tests/test-ztp
@@ -168,7 +176,7 @@ repos:
         entry: scripts/tests/test-daemons-env
         language: system
         pass_filenames: false
-        files: ^(mise/\.config/mise/config(\.[a-z]+)?\.toml|scripts/(mask-new-daemons|tests/test-daemons-env))$
+        files: ^(mise/\.config/mise/config(\.[a-z]+)?\.toml|scripts/(mask-new-daemons|join-docker-group|tests/test-daemons-env))$
 
       # A stand-in mise and agent-setup, so it reads nothing of this machine.
       - id: drift-tests

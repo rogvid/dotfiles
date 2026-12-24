@@ -25,6 +25,30 @@ say()  { printf '  %s\n' "$*"; }
 head_() { printf '\n%s\n' "$*"; }
 would() { (( CHECK )) && { say "would: $*"; return 1; }; return 0; }
 
+# A new shell that has not activated mise finds none of its tools, or finds Windows'
+# npx through WSL's PATH. From $HOME, so no project's own versions are picked up.
+use_mise_tools() {
+  local mise="${HOME}/.local/bin/mise" paths
+  [[ -x "$mise" ]] || return 0
+  if paths="$(cd "$HOME" && "$mise" bin-paths)" && [[ -n "$paths" ]]; then
+    export PATH="${paths//$'\n'/:}:${PATH}"
+  fi
+}
+
+# Every program this script and the setups it runs look up by name. Windows' npm
+# would install into the Windows profile instead of this home.
+refuse_windows_tools() {
+  local cmd found
+  for cmd in node npm npx git curl jq uv tmux; do
+    found="$(command -v "$cmd")" || continue
+    found="$(realpath "$found")"
+    [[ "$found" == /mnt/* ]] || continue
+    echo "${cmd} is the Windows one, ${found}, which would work on the Windows side" >&2
+    echo "install the Linux tools with 'mise bootstrap', then run agent-setup again" >&2
+    exit 1
+  done
+}
+
 require_cmd() {
   command -v "$1" >/dev/null 2>&1 || { echo "missing required command: $1" >&2; exit 1; }
 }
@@ -295,6 +319,8 @@ report_undeclared() {
 }
 
 main() {
+  use_mise_tools
+  refuse_windows_tools
   require_cmd curl
   require_cmd npx
   (( CHECK )) && echo "check mode - nothing will be modified"

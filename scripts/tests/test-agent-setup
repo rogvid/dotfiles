@@ -500,5 +500,36 @@ rm -r "${plugin}"
 out="$(agent-setup --check 2>&1 || true)"
 check "without the plugin it says where it comes from" contains "${out}" "rogvid/agent-sidebar"
 
+# --- a shell without mise's tools on PATH, as on a new machine -------------------
+# A test cannot write under /mnt, so a stand-in realpath places one npx there.
+readonly windows_bin="${scratch}/windows-bin" mise_bin="${scratch}/mise-bin" npx_runs="${scratch}/npx-runs"
+mkdir -p "${windows_bin}" "${mise_bin}" "${HOME}/.local/bin"
+printf '#!/bin/sh\necho windows >>"%s"\nexit 1\n' "${npx_runs}" >"${windows_bin}/npx"
+printf '#!/bin/sh\necho mise >>"%s"\nexit 1\n' "${npx_runs}" >"${mise_bin}/npx"
+cat >"${windows_bin}/realpath" <<STUB
+#!/bin/sh
+[ "\$*" = "${windows_bin}/npx" ] && { echo "/mnt/c/Program Files/nodejs/npx"; exit; }
+exec "$(command -v realpath)" "\$@"
+STUB
+chmod +x "${windows_bin}/npx" "${windows_bin}/realpath" "${mise_bin}/npx"
+printf '#!/bin/sh\n' >"${HOME}/.claude/hooks/peon-ping/peon.sh"
+chmod +x "${HOME}/.claude/hooks/peon-ping/peon.sh"
+printf 'some/repo not-installed\n' >"${DOTFILES}/agents/.agents/skills.list"
+
+setup_status=0
+out="$(PATH="${windows_bin}:${PATH}" agent-setup 2>&1)" || setup_status=$?
+check "Windows' npx is refused" same "${setup_status}" 1
+check "and the message names it" contains "${out}" "npx is the Windows one, /mnt/c/Program Files/nodejs/npx"
+check "and says what to do" contains "${out}" "install the Linux tools with 'mise bootstrap'"
+check "and it never runs" not test -e "${npx_runs}"
+
+cat >"${HOME}/.local/bin/mise" <<STUB
+#!/bin/sh
+[ "\$*" = bin-paths ] && printf '%s\n' "${scratch}/no-such-tool" "${mise_bin}"
+STUB
+chmod +x "${HOME}/.local/bin/mise"
+out="$(PATH="${windows_bin}:${PATH}" agent-setup 2>&1 || true)"
+check "with mise there, its npx runs instead of Windows'" same "$(cat "${npx_runs}")" mise
+
 printf '\n%s/%s passed\n' "$((total - failures))" "${total}"
 ((failures == 0))

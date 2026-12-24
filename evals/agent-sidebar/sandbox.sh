@@ -52,7 +52,7 @@ EOF
         git -c init.defaultBranch=main init -q "${dir}/src/${project}"
         printf '# %s\n\nTeh %s app.\n\nRun: python app.py, then open http://localhost:8000\n' \
             "${project}" "${project}" >"${dir}/src/${project}/README.md"
-        cp -r "${here}/app/." "${dir}/src/${project}/"
+        cp -R "${here}/app/." "${dir}/src/${project}/"
         git -C "${dir}/src/${project}" add -A
         git -C "${dir}/src/${project}" -c user.name=eval -c user.email=eval@example.com \
             commit -qm init

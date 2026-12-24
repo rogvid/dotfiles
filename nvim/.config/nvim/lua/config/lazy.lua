@@ -17,7 +17,15 @@ vim.opt.rtp:prepend(lazypath)
 require("lazy").setup({
   spec = {
     -- add LazyVim and import its plugins
-    { "LazyVim/LazyVim", import = "lazyvim.plugins" },
+    {
+      "LazyVim/LazyVim",
+      import = "lazyvim.plugins",
+      -- LazyVim opens its news after an update, and records what it has shown in
+      -- lazyvim.json, which is in the dotfiles repo: every update, and a new
+      -- machine's first start, left the repo changed. Read the news with
+      -- :lua LazyVim.news.lazyvim()
+      opts = { news = { lazyvim = false } },
+    },
     -- import/override with your plugins
     { import = "plugins" },
   },

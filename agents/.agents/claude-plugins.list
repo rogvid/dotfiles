@@ -1,0 +1,16 @@
+# Claude Code plugins installed into the default account, ~/.claude, by `agent-setup`.
+# Format: <marketplace owner/repo> <plugin>@<marketplace name>
+#
+# Add a line, run `agent-setup`. Remove a line and the plugin stays until you run
+# `claude plugin uninstall <plugin>@<marketplace name>`. One you disabled stays disabled.
+
+anthropics/claude-plugins-official  code-review@claude-plugins-official
+anthropics/claude-plugins-official  code-simplifier@claude-plugins-official
+anthropics/claude-plugins-official  context7@claude-plugins-official
+anthropics/claude-plugins-official  frontend-design@claude-plugins-official
+anthropics/claude-plugins-official  gopls-lsp@claude-plugins-official
+anthropics/claude-plugins-official  lua-lsp@claude-plugins-official
+anthropics/claude-plugins-official  pyright-lsp@claude-plugins-official
+anthropics/claude-plugins-official  sentry@claude-plugins-official
+anthropics/claude-plugins-official  typescript-lsp@claude-plugins-official
+kepano/obsidian-skills              obsidian@obsidian-skills

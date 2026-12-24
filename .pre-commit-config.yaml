@@ -104,7 +104,7 @@ repos:
         entry: scripts/tests/test-agent-setup
         language: system
         pass_filenames: false
-        files: ^(scripts/(\.local/bin/(agent-setup|agent-question-gate|agent-orchestrator|hallmark-sloplint|impeccable-detect|chrome-devtools-mcp-pinned)|tests/test-agent-setup)|agents/\.agents/(design-checkers|frontend|skills/(gemini-frontend-design|ux-usability-foundations|modern-web-guidance|impeccable))/.*)$
+        files: ^(scripts/(\.local/bin/(agent-setup|agent-question-gate|agent-orchestrator|hallmark-sloplint|impeccable-detect|chrome-devtools-mcp-pinned)|tests/test-agent-setup)|agents/\.agents/(claude-plugins\.list|claude-settings\.json|(design-checkers|frontend|skills/(gemini-frontend-design|ux-usability-foundations|modern-web-guidance|impeccable))/.*))$
 
       # A stand-in opencode that runs tmux, against a stand-in user server.
       - id: opencode-free-tests

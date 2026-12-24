@@ -252,6 +252,54 @@ check "a second run leaves settings.json byte-identical" cmp -s "${settings}" "$
 check "and reports the hook as present" contains "${out}" "every valid settings.json has the hook"
 check "and autoCompactWindow as set" contains "${out}" "every valid settings.json has autoCompactWindow 500000"
 
+# The default preferences and the plugins, with a stand-in claude that keeps its
+# installed plugins in a file and notes its installs.
+cp "${settings}" "${scratch}/settings.no-defaults"
+cp "${repo}/agents/.agents/claude-settings.json" "${repo}/agents/.agents/claude-plugins.list" \
+    "${DOTFILES}/agents/.agents/"
+readonly plugin_ids="${scratch}/plugin-ids" plugin_installs="${scratch}/plugin-installs"
+printf 'context7@claude-plugins-official\n' >"${plugin_ids}"
+mkdir -p "${HOME}/.local/bin"
+cat >"${HOME}/.local/bin/claude" <<STUB
+#!/usr/bin/env bash
+case "\$*" in
+    --version) echo "1.2.3 (Claude Code)" ;;
+    "plugin list --json") jq -Rn '[inputs | {id: .}]' "${plugin_ids}" ;;
+    "plugin install unavailable "*) echo "no such plugin" >&2; exit 1 ;;
+    "plugin install "*)
+        echo "\${CLAUDE_CONFIG_DIR:-default} \$*" >>"${plugin_installs}"
+        echo "\$3@\${5##*/}" >>"${plugin_ids}" ;;
+    *) exit 1 ;;
+esac
+STUB
+chmod +x "${HOME}/.local/bin/claude"
+declared_plugins() { awk '!/^#/ && NF {print $2}' "${DOTFILES}/agents/.agents/claude-plugins.list" | sort; }
+
+out="$(agent-setup --check 2>&1)"
+check "--check names the preferences a file lacks, not the ones it has" \
+    contains "${out}" "would: add agentPushNotifEnabled, effortLevel, feedbackDrafts, skipWorkflowUsageWarning, tui to ${settings}"
+check "--check adds no preference" cmp -s "${settings}" "${scratch}/settings.no-defaults"
+check "--check reports a missing plugin" \
+    contains "${out}" "would: claude plugin install obsidian --marketplace kepano/obsidian-skills"
+check "--check installs no plugin" not test -e "${plugin_installs}"
+
+out="$(CLAUDE_CONFIG_DIR="${HOME}/.claude-work" agent-setup 2>&1)"
+check "a missing preference is added" same "$(jq -r .tui "${settings}")" fullscreen
+check "a preference that is set is kept" same "$(jq -r .theme "${settings}")" dark
+check "and nothing else changes" same \
+    "$(jq -S --slurpfile d "${repo}/agents/.agents/claude-settings.json" \
+        'with_entries(select(.key == "theme" or (.key as $k | $d[0] | has($k) | not)))' "${settings}")" \
+    "$(jq -S . "${scratch}/settings.no-defaults")"
+check "every declared plugin is installed" same "$(sort "${plugin_ids}")" "$(declared_plugins)"
+check "one that was there is not installed again" not grep -q context7 "${plugin_installs}"
+check "plugins go into ~/.claude whatever account runs it" not grep -qv '^default ' "${plugin_installs}"
+
+cp "${settings}" "${scratch}/settings.defaults"
+rm "${plugin_installs}"
+out="$(agent-setup 2>&1)"
+check "a second run installs no plugin" not test -e "${plugin_installs}"
+check "and leaves the settings alone" cmp -s "${settings}" "${scratch}/settings.defaults"
+
 # --- design checkers that are stale or missing ----------------------------------
 # For these runs npm and curl note how they ran instead of failing: npm "installs"
 # puppeteer-core, curl "downloads" a file that is not the pinned engine.
@@ -569,16 +617,33 @@ for skill in first second third; do
 done
 check "and the run succeeds" same "${setup_status}" 0
 
+# In the same run a plugin that cannot be installed, with another after it.
 printf '%s\n' 'some/repo unavailable' 'some/repo fourth' >"${skill_list}"
+readonly plugin_list="${DOTFILES}/agents/.agents/claude-plugins.list"
+cp "${plugin_list}" "${scratch}/claude-plugins.list"
+printf '%s\n' 'some/market unavailable@market' 'some/market next@market' >>"${plugin_list}"
+rm "${scratch}/plugin-runs"
 setup_status=0
 out="$(PATH="${skill_stubs}:${PATH}" agent-setup 2>&1)" || setup_status=$?
 check "a skill that cannot be installed fails the run" same "${setup_status}" 1
 check "and the last line names it" \
     same "$(tail -1 <<<"${out}")" "declared skills not installed: unavailable"
 check "and the skill after it is still installed" test -f "${pool}/fourth/SKILL.md"
+check "a plugin that cannot be installed is named in the same closing step" \
+    contains "${out}" $'\ndeclared plugins not installed: unavailable@market\ndeclared skills not installed:'
+check "the plugin after it is still installed" grep -qx next@market "${plugin_ids}"
+check "and the tmux plugins and agent-sidebar are still set up" \
+    same "$(cat "${scratch}/plugin-runs")" $'tpm install\nplugin setup '
+check "and the later steps still run" contains "${out}" "present  chrome-devtools-mcp"
 check_mode() { agent-setup --check >/dev/null; }
 check "--check does not fail over it" check_mode
 printf '# nothing declared\n' >"${skill_list}"
+cp "${scratch}/claude-plugins.list" "${plugin_list}"
+printf '%s\n' 'some/market unavailable@market' >>"${plugin_list}"
+setup_status=0
+out="$(PATH="${skill_stubs}:${PATH}" agent-setup 2>&1)" || setup_status=$?
+check "a missing plugin alone fails the run" same "${setup_status}" 1
+cp "${scratch}/claude-plugins.list" "${plugin_list}"
 
 rm -r "${plugin}"
 out="$(agent-setup --check 2>&1 || true)"

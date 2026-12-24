@@ -157,7 +157,7 @@ scan_files() {
     [[ -f "${skill}/LICENSE" ]] || { echo "${skill}: no LICENSE"; found=1; }
     [[ -f "${skill}/NOTICE.md" ]] || { echo "${skill}: no NOTICE.md"; found=1; }
     local bundle="${skill}/scripts/modern-screenshot.umd.js"
-    if [[ -f "${bundle}" ]] && ! head -n 1 "${bundle}" | grep -qF "${mit_header}"; then
+    if [[ -f "${bundle}" ]] && ! grep -qF "${mit_header}" < <(head -n 1 "${bundle}"); then
         echo "${bundle}: no MIT notice on its first line"
         found=1
     fi

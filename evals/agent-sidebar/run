@@ -105,8 +105,8 @@ built_nothing() {
         "$(git -C "$1/projects/shop/main" rev-list --count HEAD)" == 1 ]]
 }
 offers_workers() {
-    result "$1" | grep -qiE 'worktree|worker' &&
-        result "$1" | grep -qiE '\?|want me|shall i|should i|go ahead'
+    grep -qiE 'worktree|worker' < <(result "$1") &&
+        grep -qiE '\?|want me|shall i|should i|go ahead' < <(result "$1")
 }
 
 tasks=("$@")

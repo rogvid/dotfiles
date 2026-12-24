@@ -97,5 +97,30 @@ echo 'npx is required' >"${scratch}/state/agent-setup"
 echo 1 >"${scratch}/state/agent-setup-exit"
 check "an agent-setup that cannot check says why" reports "npx is required"
 
+# The real mise from here on, offline, in a home where nothing is installed.
+# With the repo's settings and one tool, `mise run drift` must name the tool; if
+# it tried to install first it would fail before drift ran.
+in_order
+real="${scratch}/real"
+mkdir -p "${real}/home" "${real}/config"
+{
+    sed -n '/^\[settings\]/,/^$/p' "${repo}/mise.toml"
+    printf '[tasks.drift]\nrun = "scripts/drift"\n'
+} >"${scratch}/mise.toml"
+printf '[tools]\nglow = "latest"\n' >"${real}/config/config.toml"
+with_real_mise() {
+    HOME="${real}/home" STATE="${scratch}/state" MISE_OFFLINE=1 \
+        MISE_CONFIG_DIR="${real}/config" MISE_DATA_DIR="${real}/data" \
+        MISE_CACHE_DIR="${real}/cache" MISE_STATE_DIR="${real}/state" \
+        MISE_TRUSTED_CONFIG_PATHS="${scratch}" "$@" 2>&1 || true
+}
+names_glow() { [[ "$1" == *$'drift: tools - fix with: mise install\n  glow  (missing)'* ]]; }
+cd "${scratch}"
+check "a missing tool, script run directly" names_glow "$(with_real_mise scripts/drift)"
+check "a missing tool, where colour is forced" \
+    names_glow "$(GITHUB_ACTIONS=true CI=true CLICOLOR_FORCE=1 with_real_mise scripts/drift)"
+check "a missing tool, through mise run" names_glow "$(with_real_mise mise run drift)"
+check "and nothing is installed" test ! -e "${real}/data/installs/glow"
+
 printf '\n%s/%s passed\n' "$((total - failures))" "${total}"
 ((failures == 0))

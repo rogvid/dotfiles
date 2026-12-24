@@ -265,6 +265,7 @@ cat >"${HOME}/.local/bin/claude" <<STUB
 case "\$*" in
     --version) echo "1.2.3 (Claude Code)" ;;
     "plugin list --json") jq -Rn '[inputs | {id: .}]' "${plugin_ids}" ;;
+    "plugin install unavailable "*) echo "no such plugin" >&2; exit 1 ;;
     "plugin install "*)
         echo "\${CLAUDE_CONFIG_DIR:-default} \$*" >>"${plugin_installs}"
         echo "\$3@\${5##*/}" >>"${plugin_ids}" ;;
@@ -616,16 +617,33 @@ for skill in first second third; do
 done
 check "and the run succeeds" same "${setup_status}" 0
 
+# In the same run a plugin that cannot be installed, with another after it.
 printf '%s\n' 'some/repo unavailable' 'some/repo fourth' >"${skill_list}"
+readonly plugin_list="${DOTFILES}/agents/.agents/claude-plugins.list"
+cp "${plugin_list}" "${scratch}/claude-plugins.list"
+printf '%s\n' 'some/market unavailable@market' 'some/market next@market' >>"${plugin_list}"
+rm "${scratch}/plugin-runs"
 setup_status=0
 out="$(PATH="${skill_stubs}:${PATH}" agent-setup 2>&1)" || setup_status=$?
 check "a skill that cannot be installed fails the run" same "${setup_status}" 1
 check "and the last line names it" \
     same "$(tail -1 <<<"${out}")" "declared skills not installed: unavailable"
 check "and the skill after it is still installed" test -f "${pool}/fourth/SKILL.md"
+check "a plugin that cannot be installed is named in the same closing step" \
+    contains "${out}" $'\ndeclared plugins not installed: unavailable@market\ndeclared skills not installed:'
+check "the plugin after it is still installed" grep -qx next@market "${plugin_ids}"
+check "and the tmux plugins and agent-sidebar are still set up" \
+    same "$(cat "${scratch}/plugin-runs")" $'tpm install\nplugin setup '
+check "and the later steps still run" contains "${out}" "present  chrome-devtools-mcp"
 check_mode() { agent-setup --check >/dev/null; }
 check "--check does not fail over it" check_mode
 printf '# nothing declared\n' >"${skill_list}"
+cp "${scratch}/claude-plugins.list" "${plugin_list}"
+printf '%s\n' 'some/market unavailable@market' >>"${plugin_list}"
+setup_status=0
+out="$(PATH="${skill_stubs}:${PATH}" agent-setup 2>&1)" || setup_status=$?
+check "a missing plugin alone fails the run" same "${setup_status}" 1
+cp "${scratch}/claude-plugins.list" "${plugin_list}"
 
 rm -r "${plugin}"
 out="$(agent-setup --check 2>&1 || true)"

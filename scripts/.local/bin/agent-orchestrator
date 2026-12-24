@@ -4,9 +4,12 @@
 #
 # Usage: agent-orchestrator [COMMAND]
 #
-#   toggle   show Hugin in a popup, or close the popup when you
+#   toggle [CLIENT]
+#            show Hugin in a popup, or close the popup when you
 #            are in it (M-1; the default). In another popup, such as M-3's,
 #            it takes that one's place rather than open inside it.
+#            CLIENT is the tmux client the key was typed in; without it,
+#            the one tmux takes for the current one.
 #   start    create Hugin's session if there is none, without
 #            showing it; prints the pane running Hugin, and fails when
 #            an existing session does not have exactly one
@@ -49,7 +52,7 @@ usage() {
 # says what went wrong on the status line.
 complain() {
     if [[ "${command}" == toggle ]]; then
-        tmux display-message -d 5000 "agent-orchestrator: $1"
+        tmux display-message ${client:+-c "${client}"} -d 5000 "agent-orchestrator: $1"
     else
         echo "agent-orchestrator: $1" >&2
     fi
@@ -175,16 +178,20 @@ spawned_by_server() {
 }
 
 toggle() {
-    local current client_pid socket
-    read -r current client_pid < <(tmux display-message -p '#{session_name} #{client_pid}')
+    local client="${1:-}" current client_pid socket
+    [[ -n "${client}" ]] || client="$(tmux display-message -p '#{client_name}')"
+    # Of this client alone: a bare display-message answers for the one with
+    # the latest activity, which is another one after the clock jumped back.
+    read -r current client_pid < <(tmux list-clients -F '#{client_name} #{session_name} #{client_pid}' |
+        awk -v client="${client}" '$1 == client { print $2, $3 }') || return 0
     if [[ "${current}" == "${session}" ]]; then
         # In the popup, closing it is detaching its client. A terminal that
         # was switched to Hugin goes back where it came from
         # instead of being detached.
         if spawned_by_server "${client_pid}"; then
-            tmux detach-client
+            tmux detach-client -t "${client}"
         else
-            tmux switch-client -l
+            tmux switch-client -c "${client}" -l
         fi
         return 0
     fi
@@ -195,7 +202,7 @@ toggle() {
     # The popup's client attaches to this server by its socket: a bare
     # tmux in there would reach the default one.
     socket="$(tmux display-message -p '#{socket_path}')"
-    tmux-popup -xC -yC -w80% -h75% -T ' hugin ' -E \
+    tmux-popup -c "${client}" -xC -yC -w80% -h75% -T ' hugin ' -E \
         "env -u TMUX tmux -S $(printf '%q' "${socket}") attach -t '=${session}'"
 }
 
@@ -213,7 +220,7 @@ toggle | start | pane) command="${1:-toggle}" ;;
 esac
 
 case "${command}" in
-toggle) toggle ;;
+toggle) toggle "${2:-}" ;;
 start) start ;;
 pane) agent_pane ;;
 esac

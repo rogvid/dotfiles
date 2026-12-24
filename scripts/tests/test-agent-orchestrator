@@ -161,6 +161,39 @@ check "M-3 shows the scratch popup" equals clients "main popup "
 press M-3
 check "and M-3 in it closes it" equals clients "main "
 check "leaving its session" t has-session -t =popup
+
+# The client is the one the key was typed in, not the one tmux last saw
+# active, which is another one after the wall clock jumped back. A second
+# terminal, typed into while a popup is open, is that other one here.
+popup_client() { t list-clients -F '#{session_name} #{client_name}' | awk -v s="$1" '$1 == s { print $2 }'; }
+latest_client() { t list-clients -F '#{client_activity} #{session_name}' | sort -rn | awk 'NR == 1 { print $2 }'; }
+# Typed into until the list, which counts whole seconds, puts it last: after a jump
+# back that takes as long as the jump.
+second_active_last() {
+    local _
+    for _ in $(seq 100); do
+        tmux -L "${host}" send-keys -t second x
+        [[ "$(latest_client)" == other ]] && return 0
+        sleep 0.1
+    done
+    return 1
+}
+tmux -L "${host}" new-session -d -s second -x 160 -y 45 \
+    "env -u TMUX tmux -L ${socket} attach -t other"
+check "a second terminal is attached" equals clients "main other "
+press M-1
+check "M-1 shows Hugin in the first" equals clients "hugin main other "
+check "the second is the one active last" second_active_last
+act toggle "$(popup_client hugin)"
+check "M-1 typed in the popup still closes it" equals clients "main other "
+press M-3
+check "M-3 shows the scratch popup in the first" equals clients "main other popup "
+check "the second is again the one active last" second_active_last
+TMUX="$(t display-message -p '#{socket_path},#{pid},0')" toggle-tmux-popup.sh "$(popup_client popup)"
+check "M-3 typed in the popup still closes it" equals clients "main other "
+tmux -L "${host}" kill-session -t second
+check "the second terminal is gone" equals clients "main "
+
 # A binding that fails shows its status in a pane, in view mode.
 in_mode() { grep -qx 1 < <(t list-panes -a -F '#{pane_in_mode}'); }
 check "with no binding failing on the way" not in_mode

@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # tmux-popup - display-popup that never opens a popup inside another.
 #
-# Usage: tmux-popup [DISPLAY-POPUP OPTIONS] [SHELL-COMMAND]
+# Usage: tmux-popup [-c CLIENT] [DISPLAY-POPUP OPTIONS] [SHELL-COMMAND]
 #
-# Takes display-popup's options and command, except -c and -t, which it
-# picks itself. Run from a key binding in a terminal, it opens the popup
+# CLIENT, which must come first, is the tmux client the key was typed in;
+# without it, the one tmux takes for the current one. The rest are
+# display-popup's options and command, except -t, which it picks itself. Run from a key binding in a terminal, it opens the popup
 # there, as display-popup would. Run from the tmux client of a popup that
 # shows a session, as M-1's and M-3's do, it closes that popup and opens
 # this one in its place, on the terminal around it.
@@ -44,8 +45,15 @@ outer_client() {
     return 1
 }
 
-client="$(tmux display-message -p '#{client_name}')"
-if spawned_by_server "$(tmux display-message -p '#{client_pid}')"; then
+if [[ "${1:-}" == -c ]]; then
+    client="$2"
+    shift 2
+else
+    client="$(tmux display-message -p '#{client_name}')"
+fi
+client_pid="$(tmux list-clients -F '#{client_name} #{client_pid}' |
+    awk -v client="${client}" '$1 == client { print $2 }')"
+if spawned_by_server "${client_pid}"; then
     if ! client="$(outer_client)"; then
         tmux display-message "tmux-popup: no terminal around this popup"
         exit 1

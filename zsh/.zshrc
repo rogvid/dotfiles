@@ -120,13 +120,10 @@ if [[ $(grep -i Microsoft /proc/version) ]]; then
     print -u2 "WSL cannot run Windows programs (WSLInterop is not registered). Fix:"
     print -u2 "  echo ':WSLInterop:M::MZ::/init:PF' | sudo tee /proc/sys/fs/binfmt_misc/register >/dev/null"
   fi
-  #
-  # Forward Windows SSH agent to WSL2 via npiperelay
+
+  # Relay the Windows SSH agent
   export SSH_AUTH_SOCK="$HOME/.ssh/agent.sock"
-  if [[ ! -S "$SSH_AUTH_SOCK" ]] || ! ssh-add -l &>/dev/null; then
-    rm -f "$SSH_AUTH_SOCK"
-    (setsid socat UNIX-LISTEN:"$SSH_AUTH_SOCK",fork EXEC:"$HOME/.local/bin/npiperelay.exe -ei -s //./pipe/openssh-ssh-agent",nofork &>/dev/null &)
-  fi
+  "$HOME/.dotfiles/wsl/ssh-relay"
 
   # Attach the YubiKey (wsl/AttachYubikey.ps1) whenever it is not in WSL, so a
   # WSL or Windows restart needs no manual step. In the background, because it

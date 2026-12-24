@@ -138,6 +138,8 @@ Every managed path is a symlink into this repo, so editing a config anywhere is 
 | Bring a machine up to date | `git -C ~/.dotfiles pull`, then `mise bootstrap` |
 | Work on agent-sidebar | Replace `~/.tmux/plugins/agent-sidebar` with a link to its checkout (`ln -sfn <checkout>/main ~/.tmux/plugins/agent-sidebar`), then `tmux source ~/.tmux.conf` |
 
+The tools are set up for zsh; in bash, `mise x -- <command>` finds them, for example `mise x -- git-wt list`.
+
 A desktop app also needs a launcher: copy one of the templates in `desktop/` and add a `mode = "template"` entry to `[dotfiles]` in `config.desktop.toml`.
 
 ## Docker and Tailscale

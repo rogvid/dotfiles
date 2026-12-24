@@ -13,8 +13,10 @@ set -uo pipefail
 quick=0
 [[ "${1:-}" == --quick ]] && quick=1
 
-# Report only: never let mise install what is missing.
-export MISE_OFFLINE=1 MISE_AUTO_INSTALL=0
+# Report only: never let mise install what is missing. The filters below match
+# plain text, which CI and CLICOLOR_FORCE would otherwise colour.
+export MISE_OFFLINE=1 MISE_AUTO_INSTALL=0 NO_COLOR=1
+unset CLICOLOR_FORCE FORCE_COLOR
 drifted=0
 
 # report <what> <fix> <exit code of the --missing check> <details>

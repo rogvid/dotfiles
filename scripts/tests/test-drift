@@ -117,6 +117,8 @@ with_real_mise() {
 names_glow() { [[ "$1" == *$'drift: tools - fix with: mise install\n  glow  (missing)'* ]]; }
 cd "${scratch}"
 check "a missing tool, script run directly" names_glow "$(with_real_mise scripts/drift)"
+check "a missing tool, where colour is forced" \
+    names_glow "$(GITHUB_ACTIONS=true CI=true CLICOLOR_FORCE=1 with_real_mise scripts/drift)"
 check "a missing tool, through mise run" names_glow "$(with_real_mise mise run drift)"
 check "and nothing is installed" test ! -e "${real}/data/installs/glow"
 

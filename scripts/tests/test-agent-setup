@@ -666,6 +666,32 @@ out="$(PATH="${skill_stubs}:${PATH}" agent-setup 2>&1)" || setup_status=$?
 check "a missing plugin alone fails the run" same "${setup_status}" 1
 cp "${scratch}/claude-plugins.list" "${plugin_list}"
 
+# The WorktreeCreate hook, which needs the plugin where TPM puts it.
+readonly worktree_script="${HOME}/.tmux/plugins/agent-sidebar/bin/claude-worktree-create"
+worktree_hooks() { jq -c '[.hooks.WorktreeCreate[]?.hooks[].command]' "$1"; }
+check "without the plugin's script no WorktreeCreate hook is added" same "$(worktree_hooks "${settings}")" "[]"
+mkdir -p "${worktree_script%/*}"
+printf '#!/bin/sh\necho "/made/by/the/hook"\n' >"${worktree_script}"
+chmod +x "${worktree_script}"
+cp "${settings}" "${scratch}/settings.no-worktree-hook"
+out="$(agent-setup --check 2>&1)"
+check "--check reports the missing WorktreeCreate hook" \
+    contains "${out}" "would: add the WorktreeCreate hook to ${settings}"
+check "--check adds no hook" cmp -s "${settings}" "${scratch}/settings.no-worktree-hook"
+agent-setup >/dev/null 2>&1
+check "the hook runs the plugin's script" \
+    same "$(sh -c "$(jq -r '.hooks.WorktreeCreate[0].hooks[0].command' "${settings}")")" "/made/by/the/hook"
+check "with no path of this machine in it" \
+    not contains "$(worktree_hooks "${settings}")" "${HOME}"
+check "and nothing else changes" same "$(jq -S 'del(.hooks.WorktreeCreate)' "${settings}")" \
+    "$(jq -S . "${scratch}/settings.no-worktree-hook")"
+jq '.hooks.WorktreeCreate = [{hooks: [{type: "command", command: "own-hook"}]}]' \
+    "${scratch}/settings.no-worktree-hook" >"${settings}"
+agent-setup >/dev/null 2>&1
+check "a WorktreeCreate hook that is there stays the only one" \
+    same "$(worktree_hooks "${settings}")" '["own-hook"]'
+cp "${scratch}/settings.no-worktree-hook" "${settings}"
+
 rm -r "${plugin}"
 out="$(agent-setup --check 2>&1 || true)"
 check "without the plugin it says where it comes from" contains "${out}" "rogvid/agent-sidebar"

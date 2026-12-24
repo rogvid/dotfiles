@@ -38,6 +38,7 @@ Clones use https; switch with `git remote set-url origin git@github.com:rogvid/d
 It first installs Claude Code with [its own installer](https://code.claude.com/docs/en/setup), which puts `claude` in `~/.local/bin` and updates it from there.
 It installs TPM and the tmux plugins `.tmux.conf` lists, among them [agent-sidebar](https://github.com/rogvid/agent-sidebar): the sidebar on M-2, `agent-scan`, `agent-msg` and `git-wt`.
 Then it runs the plugin's own `agent-sidebar-setup`, which links its skill and television channels and puts `agent-usage-tap` in front of each Claude account's statusline.
+Where the plugin is installed, `agent-setup` also adds the `WorktreeCreate` hook that lets `claude --worktree` make its worktree with `git-wt`, unless a `settings.json` has such a hook already.
 Last it installs the pinned design checkers, `hallmark-sloplint` and `impeccable-detect` ([how-to](agents/.agents/design-checkers/README.md)); the Hallmark skill itself is vendored and updated with `scripts/vendor-skill hallmark <commit>`.
 It also installs the pinned Chrome DevTools MCP server that only frontend workers start (below).
 `settings.json` is Claude Code's own and not in this repo, so `agent-setup` merges the two settings this repo owns into each Claude account's file: the AskUserQuestion hook and `autoCompactWindow` 500000.

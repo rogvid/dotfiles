@@ -496,6 +496,42 @@ rm "${HOME}/.claude/hooks/peon-ping/peon.sh"
 out="$(agent-setup --check 2>&1 || true)"
 check "--check goes past a peon-ping it would install" contains "${out}" "agent-sidebar"
 
+# Declared skills, with a stand-in npx that reads its stdin and leaves a copy in
+# ~/.claude/skills, as the real one does. It has no skill named "unavailable".
+readonly skill_stubs="${scratch}/skill-stubs"
+mkdir -p "${skill_stubs}"
+cat >"${skill_stubs}/npx" <<'STUB'
+#!/bin/sh
+cat >/dev/null
+[ "$6" = unavailable ] && exit 1
+mkdir -p "${HOME}/.claude/skills/$6"
+echo "name: $6" >"${HOME}/.claude/skills/$6/SKILL.md"
+STUB
+printf '#!/bin/sh\n' >"${HOME}/.claude/hooks/peon-ping/peon.sh"
+printf '#!/bin/sh\n' >"${checkers}/impeccable/${engine_version}/impeccable"
+chmod +x "${skill_stubs}/npx" "${HOME}/.claude/hooks/peon-ping/peon.sh" \
+    "${checkers}/impeccable/${engine_version}/impeccable"
+readonly skill_list="${DOTFILES}/agents/.agents/skills.list"
+printf '%s\n' '# three skills' 'some/repo first' '' 'some/repo second' 'other/repo third' >"${skill_list}"
+
+setup_status=0
+out="$(PATH="${skill_stubs}:${PATH}" agent-setup 2>&1)" || setup_status=$?
+for skill in first second third; do
+    check "the declared skill ${skill} is installed" test -f "${pool}/${skill}/SKILL.md"
+done
+check "and the run succeeds" same "${setup_status}" 0
+
+printf '%s\n' 'some/repo unavailable' 'some/repo fourth' >"${skill_list}"
+setup_status=0
+out="$(PATH="${skill_stubs}:${PATH}" agent-setup 2>&1)" || setup_status=$?
+check "a skill that cannot be installed fails the run" same "${setup_status}" 1
+check "and the last line names it" \
+    same "$(tail -1 <<<"${out}")" "declared skills not installed: unavailable"
+check "and the skill after it is still installed" test -f "${pool}/fourth/SKILL.md"
+check_mode() { agent-setup --check >/dev/null; }
+check "--check does not fail over it" check_mode
+printf '# nothing declared\n' >"${skill_list}"
+
 rm -r "${plugin}"
 out="$(agent-setup --check 2>&1 || true)"
 check "without the plugin it says where it comes from" contains "${out}" "rogvid/agent-sidebar"

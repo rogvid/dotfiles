@@ -56,8 +56,11 @@ install_skills() {
     missing=1
     would "npx -y skills add ${repo} --skill ${skill} -g -y -a claude-code" || continue
     say "adding   ${skill}"
-    npx -y skills add "$repo" --skill "$skill" -g -y -a claude-code
-    if [[ ! -e "${HOME}/.agents/skills/${skill}" ]]; then
+    # Without /dev/null npx reads the rest of the list. One skill that fails does not
+    # stop the others: require_declared_skills names it at the end.
+    npx -y skills add "$repo" --skill "$skill" -g -y -a claude-code </dev/null \
+      || say "failed   ${skill}"
+    if [[ ! -e "${HOME}/.agents/skills/${skill}" && -e "${HOME}/.claude/skills/${skill}" ]]; then
       # Non-interactive installs land in ~/.claude/skills as a copy; move into
       # the canonical pool and replace with the adapter symlink.
       mv "${HOME}/.claude/skills/${skill}" "${HOME}/.agents/skills/${skill}"
@@ -65,6 +68,18 @@ install_skills() {
     fi
   done < "$SKILL_LIST"
   (( missing )) || say "all declared skills present"
+}
+
+# The last step of a real run, so a skill that did not arrive fails it by name.
+require_declared_skills() {
+  [[ -f "$SKILL_LIST" ]] || return 0
+  local skill absent=()
+  for skill in $(awk '!/^[[:space:]]*#/ && NF { print $2 }' "$SKILL_LIST"); do
+    [[ -e "${HOME}/.agents/skills/${skill}" ]] || absent+=("$skill")
+  done
+  (( ${#absent[@]} )) || return 0
+  echo "declared skills not installed: ${absent[*]}" >&2
+  return 1
 }
 
 # settings.json is Claude Code's own and not in this repo, so the settings this
@@ -310,6 +325,7 @@ main() {
   report_undeclared
   head_ "next"
   say "mise bootstrap dotfiles apply"
+  (( CHECK )) || require_declared_skills
 }
 
 main "$@"

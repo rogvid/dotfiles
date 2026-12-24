@@ -8,8 +8,8 @@ here="$(cd "$(dirname "$0")" && pwd)"
 run="$1" data="$2" browser="$3"
 out="${run}/out"
 echo $$ >"${out}/ns.pid"
-for _ in $(seq 100); do ip -4 addr show tap0 2>/dev/null | grep -q 10.0.2.100 && break; sleep 0.1; done
-ip -4 addr show tap0 | grep -q 10.0.2.100 || { echo "tap0 never came up" >&2; exit 1; }
+for _ in $(seq 100); do grep -q 10.0.2.100 < <(ip -4 addr show tap0 2>/dev/null) && break; sleep 0.1; done
+grep -q 10.0.2.100 < <(ip -4 addr show tap0) || { echo "tap0 never came up" >&2; exit 1; }
 # slirp4netns answers DNS on 10.0.2.3; the host's resolver is not reachable from here.
 printf 'nameserver 10.0.2.3\n' >"${out}/resolv.conf"
 mount --bind "${out}/resolv.conf" /etc/resolv.conf

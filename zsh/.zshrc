@@ -146,5 +146,5 @@ fi
 
 
 # peon-ping quick controls
-alias peon="bash /home/kvist/.claude/hooks/peon-ping/peon.sh"
-[ -f /home/kvist/.claude/hooks/peon-ping/completions.bash ] && source /home/kvist/.claude/hooks/peon-ping/completions.bash
+alias peon="bash $HOME/.claude/hooks/peon-ping/peon.sh"
+[ -f $HOME/.claude/hooks/peon-ping/completions.bash ] && source $HOME/.claude/hooks/peon-ping/completions.bash

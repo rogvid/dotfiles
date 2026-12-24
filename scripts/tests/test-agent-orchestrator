@@ -162,7 +162,7 @@ press M-3
 check "and M-3 in it closes it" equals clients "main "
 check "leaving its session" t has-session -t =popup
 # A binding that fails shows its status in a pane, in view mode.
-in_mode() { t list-panes -a -F '#{pane_in_mode}' | grep -qx 1; }
+in_mode() { grep -qx 1 < <(t list-panes -a -F '#{pane_in_mode}'); }
 check "with no binding failing on the way" not in_mode
 
 # start, without a client, as a script or another agent would.
@@ -219,7 +219,7 @@ press M-1
 check "and M-1 closes it" equals clients "main "
 
 t kill-session -t =hugin
-status_line() { tmux -L "${host}" capture-pane -p -t host | grep -qF "$1"; }
+status_line() { grep -qF "$1" < <(tmux -L "${host}" capture-pane -p -t host); }
 t set -g @agent-orchestrator-account nope
 press M-1
 check "an account this machine lacks: M-1 says so" status_line \

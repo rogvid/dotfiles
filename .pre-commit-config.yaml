@@ -139,6 +139,14 @@ repos:
         pass_filenames: false
         files: ^(scripts/(vendor-skill|tests/test-impeccable-offline|tests/fixtures/impeccable-upstream/.*)|agents/\.agents/skills/impeccable/.*)$
 
+      # Every plugin .zshrc loads has a clone declared. Clones nothing.
+      - id: zsh-setup-tests
+        name: zsh-setup tests
+        entry: scripts/tests/test-zsh-setup
+        language: system
+        pass_filenames: false
+        files: ^(mise/\.config/mise/config\.toml|zsh/\.zshrc|scripts/tests/test-zsh-setup)$
+
       - id: ztp-tests
         name: ztp tests
         entry: scripts/tests/test-ztp

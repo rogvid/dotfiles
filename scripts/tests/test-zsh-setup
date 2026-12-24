@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Checks that the mise config sets up what zsh/.zshrc loads: oh-my-zsh, a clone
+# of every plugin oh-my-zsh does not ship, and zsh as login shell. It asks mise
+# what it reads from the config, in an empty home, and clones nothing.
+#
+# Run: scripts/tests/test-zsh-setup     (or `mise run test`)
+
+set -euo pipefail
+
+repo="$(cd "$(dirname "$0")/../.." && pwd)"
+readonly repo
+scratch="$(mktemp -d)"
+readonly scratch
+trap 'rm -rf "${scratch}"' EXIT
+
+# Plugins in .zshrc that come with oh-my-zsh itself.
+readonly bundled=" git "
+
+# bootstrap <args>: mise bootstrap with only the repo's global config.
+bootstrap() {
+    (
+        cd "${scratch}"
+        HOME="${scratch}" MISE_CONFIG_DIR="${repo}/mise/.config/mise" MISE_ENV="" \
+            MISE_TRUSTED_CONFIG_PATHS="${repo}" mise bootstrap "$@"
+    )
+}
+
+failures=0
+total=0
+check() {
+    local name="$1"
+    shift
+    total=$((total + 1))
+    if "$@"; then
+        printf 'ok    %s\n' "${name}"
+    else
+        printf 'FAIL  %s\n' "${name}"
+        failures=$((failures + 1))
+    fi
+}
+
+repos="$(bootstrap repos status --json | python3 -c '
+import json, sys
+for repo in json.load(sys.stdin)["repos"]:
+    print(repo["path"], repo["url"])
+')"
+login_shell="$(bootstrap user status --json |
+    python3 -c 'import json, sys; print(json.load(sys.stdin).get("login_shell", {}).get("shell", ""))')"
+plugins="$(sed -n '/^plugins=(/,/^)/p' "${repo}/zsh/.zshrc" | sed '1d;$d' | xargs)"
+
+cloned() { grep -qE "^${scratch}/$1 https://" <<<"${repos}"; }
+
+check "oh-my-zsh is cloned over https" cloned ".oh-my-zsh"
+check ".zshrc names its plugins" test -n "${plugins}"
+for plugin in ${plugins}; do
+    [[ ${bundled} == *" ${plugin} "* ]] && continue
+    check "plugin ${plugin} is cloned over https" cloned ".oh-my-zsh/custom/plugins/${plugin}"
+done
+check "zsh is the login shell" test "${login_shell}" = zsh
+
+printf '\n%s/%s passed\n' "$((total - failures))" "${total}"
+((failures == 0))

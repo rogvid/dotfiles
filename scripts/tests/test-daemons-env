@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Checks the opt-in `daemons` env: Docker and Tailscale are declared only when
+# it is asked for, and the hook that runs before them masks units that are new
+# and leaves installed ones alone. Installs nothing and touches no real unit.
+#
+# Run: scripts/tests/test-daemons-env     (or `mise run test`)
+
+set -euo pipefail
+
+repo="$(cd "$(dirname "$0")/../.." && pwd)"
+readonly repo
+scratch="$(mktemp -d)"
+readonly scratch
+trap 'rm -rf "${scratch}"' EXIT
+mkdir -p "${scratch}/empty" "${scratch}/bin"
+
+failures=0
+total=0
+check() {
+    local name="$1"
+    shift
+    total=$((total + 1))
+    if "$@"; then
+        printf 'ok    %s\n' "${name}"
+    else
+        printf 'FAIL  %s\n' "${name}"
+        failures=$((failures + 1))
+    fi
+}
+same() { [[ "$1" == "$2" ]]; }
+
+# declared <env>: which of the six packages mise reads from the global config.
+# From an empty directory, so no other project config is read.
+declared() {
+    (
+        cd "${scratch}/empty"
+        MISE_CONFIG_DIR="${repo}/mise/.config/mise" MISE_ENV="$1" \
+            MISE_TRUSTED_CONFIG_PATHS="${repo}" \
+            mise bootstrap packages status --json
+    ) | python3 -c '
+import json, sys
+wanted = {"docker-ce", "docker-ce-cli", "containerd.io",
+          "docker-buildx-plugin", "docker-compose-plugin", "tailscale"}
+names = {p["package"] for p in json.load(sys.stdin)["apt"]["packages"]}
+print(*sorted(wanted & names))'
+}
+
+check "no env declares none of them" same "$(declared "")" ""
+check "oomguard and desktop declare none of them" same "$(declared oomguard,desktop)" ""
+check "the daemons env declares all six" same "$(declared daemons)" \
+    "containerd.io docker-buildx-plugin docker-ce docker-ce-cli docker-compose-plugin tailscale"
+
+# Stand-ins that record the call instead of making it.
+printf '#!/bin/sh\necho "$*" >>"%s/calls"\n' "${scratch}" >"${scratch}/bin/systemctl"
+printf '#!/bin/sh\nexec "$@"\n' >"${scratch}/bin/sudo"
+chmod +x "${scratch}/bin/"*
+
+# hook <root>: runs the hook against a made-up machine; prints the units.
+hook() {
+    rm -f "${scratch}/calls"
+    PATH="${scratch}/bin:${PATH}" MASK_NEW_DAEMONS_ROOT="$1" \
+        "${repo}/scripts/mask-new-daemons" 2>"${scratch}/error" || return
+    cat "${scratch}/calls" 2>/dev/null || true
+}
+machine() { mkdir -p "$1/etc/apt/sources.list.d" "$1/usr/lib/systemd/system"; }
+
+bare="${scratch}/bare"
+machine "${bare}"
+check "a bare machine gets every unit masked" same "$(hook "${bare}")" \
+    "mask docker.service docker.socket containerd.service tailscaled.service"
+
+installed="${scratch}/installed"
+machine "${installed}"
+touch "${installed}/usr/lib/systemd/system/"{docker.service,docker.socket,containerd.service}
+echo 'URIs: https://download.docker.com/linux/ubuntu' \
+    >"${installed}/etc/apt/sources.list.d/mise-docker.sources"
+check "installed units are left alone" same "$(hook "${installed}")" "mask tailscaled.service"
+touch "${installed}/usr/lib/systemd/system/tailscaled.service"
+check "a rerun with all installed masks nothing" same "$(hook "${installed}")" ""
+
+old="${scratch}/old"
+machine "${old}"
+echo 'deb [signed-by=/k.gpg] https://download.docker.com/linux/ubuntu noble stable' \
+    >"${old}/etc/apt/sources.list.d/docker.list"
+refused() { ! hook "$1" >/dev/null && [[ ! -e "${scratch}/calls" ]] && grep -q 'docker\.list' "${scratch}/error"; }
+check "an apt source from elsewhere stops the run, by name" refused "${old}"
+
+printf '\n%s/%s passed\n' "$((total - failures))" "${total}"
+((failures == 0))

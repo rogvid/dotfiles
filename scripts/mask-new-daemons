@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Runs before the packages of mise/.config/mise/config.daemons.toml.
+#
+# Masks the Docker and Tailscale units that are not installed yet, so that
+# installing them starts and enables nothing. A unit that is already installed
+# is left as it is: a rerun never stops or re-masks a daemon you chose to run.
+
+set -euo pipefail
+
+# Set by scripts/tests/test-daemons-env.
+readonly root="${MASK_NEW_DAEMONS_ROOT:-}"
+
+# apt refuses to read any list at all when one repository is declared twice
+# with different keys, so stop before mise adds its own declaration.
+declared_twice="$(find "${root}/etc/apt/sources.list.d" -type f \
+    \( -name '*.list' -o -name '*.sources' \) ! -name 'mise-*' \
+    -exec grep -lE '^[^#]*(download\.docker\.com|pkgs\.tailscale\.com)/' {} + || true)"
+if [[ -n "${declared_twice}" ]]; then
+    printf 'mask-new-daemons: Docker or Tailscale already has an apt source here:\n%s\n' "${declared_twice}" >&2
+    printf 'Remove it first, or keep it and do without the daemons env.\n' >&2
+    exit 1
+fi
+
+# Without systemd nothing starts them.
+command -v systemctl >/dev/null || exit 0
+
+new_units=()
+for unit in docker.service docker.socket containerd.service tailscaled.service; do
+    [[ -e "${root}/usr/lib/systemd/system/${unit}" ]] || new_units+=("${unit}")
+done
+((${#new_units[@]})) || exit 0
+
+as_root=()
+((EUID == 0)) || as_root=(sudo)
+"${as_root[@]}" systemctl mask "${new_units[@]}"

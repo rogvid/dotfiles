@@ -237,6 +237,23 @@ back_up_mise_config() {
   done
 }
 
+# zsh/.zshrc relays the Windows SSH agent through npiperelay, a Windows program
+# it runs from ~/.local/bin. Where Windows has it depends on how it was
+# installed, but WSL puts the Windows PATH on ours, so look it up there.
+link_npiperelay() {
+  local link="$HOME/.local/bin/npiperelay.exe" found
+  is_wsl || return 0
+  [[ -e $link ]] && return
+  if ! found=$(command -v npiperelay.exe); then
+    warn "npiperelay is not on the Windows PATH, so WSL cannot use the Windows SSH agent." \
+      "Run 'winget install jstarks.npiperelay' in Windows, open a new terminal and re-run ztp.sh"
+    return 0
+  fi
+  say "Linking $link -> $found"
+  mkdir -p "$HOME/.local/bin"
+  ln -sfn "$found" "$link"
+}
+
 # The mise envs a profile loads, comma-separated as MISE_ENV takes them:
 # desktop for the desktop profile, and oomguard (earlyoom) wherever systemd
 # runs, since its service step fails closed without it.
@@ -310,6 +327,8 @@ main() {
 
   # Trust the real path: that is what a shell entering the repo resolves.
   mise trust --quiet "$(readlink -f "$LINK")/mise.toml"
+
+  link_npiperelay
 
   # From here on it is the steady state: the linked config plus miserc.toml.
   say "Running mise bootstrap (packages and services may ask for sudo)"

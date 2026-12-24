@@ -144,4 +144,4 @@ repos:
         entry: scripts/tests/test-ztp
         language: system
         pass_filenames: false
-        files: ^(ztp\.sh|scripts/tests/test-ztp)$
+        files: ^(ztp\.sh|zsh/\.zshrc|scripts/tests/test-ztp)$

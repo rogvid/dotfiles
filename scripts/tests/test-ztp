@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Checks for ztp.sh's profile handling: which mise envs each profile records
-# in miserc.toml, with and without systemd, and that a re-run is stable.
+# in miserc.toml, with and without systemd, and that a re-run is stable. Also
+# the npiperelay link on WSL, and that zsh/.zshrc names no one's home folder.
 #
 # Run: scripts/tests/test-ztp     (or `mise run test`)
 
@@ -69,6 +70,41 @@ echo "unmanaged" >"${MISE_DIR}/config.oomguard.toml"
 back_up_mise_config
 check "an unmanaged config.oomguard.toml is moved aside" \
     test ! -e "${MISE_DIR}/config.oomguard.toml" -a -n "$(compgen -G "${MISE_DIR}/config.oomguard.toml.ztp-*")"
+
+# npiperelay: a stand-in Windows folder on PATH, and a home of its own.
+link="${scratch}/home/.local/bin/npiperelay.exe"
+windows="${scratch}/Windows Apps"
+mkdir -p "${windows}"
+# link_with <yes|no WSL> <PATH>: one run of the step, as ztp.sh calls it.
+link_with() (
+    set -euo pipefail
+    if [[ $1 == yes ]]; then is_wsl() { true; }; else is_wsl() { false; }; fi
+    HOME="${scratch}/home" PATH="$2"
+    link_npiperelay
+)
+
+warning="$(link_with yes /usr/bin:/bin 2>&1)"
+check "without npiperelay in Windows the step succeeds" same "$?" "0"
+check "and says how to install it" grep -q "winget install jstarks.npiperelay" <<<"${warning}"
+check "and links nothing" test ! -L "${link}"
+
+printf '#!/bin/sh\n' >"${windows}/npiperelay.exe"
+chmod +x "${windows}/npiperelay.exe"
+link_with no "${windows}:/usr/bin:/bin"
+check "outside WSL nothing is linked" test ! -L "${link}"
+link_with yes "${windows}:/usr/bin:/bin"
+check "npiperelay on the Windows PATH is linked" same "$(readlink "${link}")" "${windows}/npiperelay.exe"
+
+ln -sfn "${scratch}/gone.exe" "${link}"
+link_with yes "${scratch}/home/.local/bin:${windows}:/usr/bin:/bin"
+check "a dead link is replaced" same "$(readlink "${link}")" "${windows}/npiperelay.exe"
+
+ln -sfn /bin/true "${link}"
+link_with yes "${windows}:/usr/bin:/bin"
+check "a working link is left alone" same "$(readlink "${link}")" "/bin/true"
+
+check "zsh/.zshrc has no hard-coded home folder" \
+    same "$(grep -nE '/home/[a-z]' "${repo}/zsh/.zshrc")" ""
 
 printf '\n%s/%s passed\n' "$((total - failures))" "${total}"
 ((failures == 0))

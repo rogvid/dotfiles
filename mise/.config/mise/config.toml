@@ -38,7 +38,7 @@ go = "latest"
 ruff = "latest"
 atuin = "latest"
 eza = "latest"
-"github:astral-sh/uv" = "latest"
+uv = "latest" # by this name: mise installs pipx: tools with it, but not with github:astral-sh/uv
 "github:astral-sh/ruff" = "latest"
 lazygit = "latest"
 lazydocker = "latest"
@@ -94,6 +94,10 @@ codex = "latest"
 container-use = "latest" # was install-container-use.sh
 restic = "latest"
 "github:danielmiessler/fabric" = "latest"
+"github:Backblaze/B2_Command_Line_Tool" = "latest"
+# --managed-python: pyscard, which it needs, has no Linux wheel and is compiled.
+# Ubuntu's own python3 has no Python.h for that; the Python uv downloads does.
+"pipx:yubikey-manager" = { version = "5.9.2", uvx_args = "--managed-python" }
 
 # ---------------------------------------------------------------------------
 # Machine setup. `mise bootstrap` applies everything below; `mise bootstrap
@@ -129,6 +133,7 @@ restic = "latest"
 "~/.config/mise/config.toml"         = { source = "~/.dotfiles/mise/.config/mise/config.toml" }
 "~/.config/mise/config.desktop.toml" = { source = "~/.dotfiles/mise/.config/mise/config.desktop.toml" }
 "~/.config/mise/config.oomguard.toml" = { source = "~/.dotfiles/mise/.config/mise/config.oomguard.toml" }
+"~/.config/mise/config.daemons.toml" = { source = "~/.dotfiles/mise/.config/mise/config.daemons.toml" }
 # miserc.toml is deliberately not linked: it holds this machine's profile.
 
 # -- git. File-level: ~/.config/git and ~ hold unmanaged neighbours. ---------
@@ -188,6 +193,15 @@ restic = "latest"
 # OS packages. `at` and its service are in config.desktop.toml.
 # ---------------------------------------------------------------------------
 [bootstrap.packages]
+"apt:zsh" = { os = "linux" } # the shell zsh/.zshrc is for
+"apt:build-essential" = { os = "linux" } # C compiler and linker, for the cargo: tools
+"apt:pkg-config" = { os = "linux" } # finds libpcsclite-dev's headers for them
+"apt:unzip" = { os = "linux" } # installers that ship as .zip
+"apt:socat" = { os = "linux" } # SSH agent relay in .zshrc
+"apt:xclip" = { os = "linux" } # clipboard aliases and tmux copy
+"apt:tree" = { os = "linux" } # directory previews in .fzf.config
+"apt:git-lfs" = { os = "linux" } # the lfs filter in git/.gitconfig
+"apt:bubblewrap" = { os = "linux" } # sandbox of scripts/.local/bin/mimir
 "apt:luarocks" = { os = "linux" } # LazyVim :checkhealth
 "apt:libpcsclite-dev" = { os = "linux" } # PC/SC headers, for YubiKey tools
 "apt:pcscd" = { os = "linux" } # the PC/SC daemon they talk to the YubiKey through
@@ -222,3 +236,20 @@ mode = "0644"
 content = '''
 KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1050", GROUP="plugdev", MODE="0660"
 '''
+
+# ---------------------------------------------------------------------------
+# The shell zsh/.zshrc expects: oh-my-zsh, the plugins its plugins=() names
+# that oh-my-zsh does not ship, and zsh as login shell. mise clones what is
+# missing and stops at a clone with local changes rather than touch it. It sets
+# the login shell after [bootstrap.packages]. The name, not a path: mise then
+# fails before it changes anything when zsh is not installed.
+# ---------------------------------------------------------------------------
+[bootstrap.repos]
+"~/.oh-my-zsh" = { url = "https://github.com/ohmyzsh/ohmyzsh.git" }
+"~/.oh-my-zsh/custom/plugins/fzf-tab" = { url = "https://github.com/Aloxaf/fzf-tab.git" }
+"~/.oh-my-zsh/custom/plugins/you-should-use" = { url = "https://github.com/MichaelAquilina/zsh-you-should-use.git" }
+"~/.oh-my-zsh/custom/plugins/zsh-autosuggestions" = { url = "https://github.com/zsh-users/zsh-autosuggestions.git" }
+"~/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting" = { url = "https://github.com/zsh-users/zsh-syntax-highlighting.git" }
+
+[bootstrap.user]
+login_shell = "zsh"

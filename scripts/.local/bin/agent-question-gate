@@ -22,7 +22,7 @@ main() {
 
   # A pane that is gone could not receive Hugin's answer.
   [[ "$(tmux display-message -p -t "${TMUX_PANE}" '#{pane_id}' 2>/dev/null)" == "${TMUX_PANE}" ]] || return 0
-  if tmux list-panes -s -t "=${hugin_session}" -F '#{pane_id}' | grep -qxF "${TMUX_PANE}"; then
+  if grep -qxF "${TMUX_PANE}" < <(tmux list-panes -s -t "=${hugin_session}" -F '#{pane_id}'); then
     return 0
   fi
 

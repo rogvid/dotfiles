@@ -139,9 +139,33 @@ repos:
         pass_filenames: false
         files: ^(scripts/(vendor-skill|tests/test-impeccable-offline|tests/fixtures/impeccable-upstream/.*)|agents/\.agents/skills/impeccable/.*)$
 
+      # Every plugin .zshrc loads has a clone declared. Clones nothing.
+      - id: zsh-setup-tests
+        name: zsh-setup tests
+        entry: scripts/tests/test-zsh-setup
+        language: system
+        pass_filenames: false
+        files: ^(mise/\.config/mise/config\.toml|zsh/\.zshrc|scripts/tests/test-zsh-setup)$
+
       - id: ztp-tests
         name: ztp tests
         entry: scripts/tests/test-ztp
         language: system
         pass_filenames: false
-        files: ^(ztp\.sh|scripts/tests/test-ztp)$
+        files: ^(ztp\.sh|zsh/\.zshrc|scripts/tests/test-ztp)$
+
+      # The apt packages the config declares, as mise reads it. Installs nothing.
+      - id: bootstrap-packages-tests
+        name: bootstrap-packages tests
+        entry: scripts/tests/test-bootstrap-packages
+        language: system
+        pass_filenames: false
+        files: ^(mise/\.config/mise/config(\.[a-z]+)?\.toml|scripts/tests/test-bootstrap-packages)$
+
+      # Docker and Tailscale stay opt-in and start nothing. Installs nothing.
+      - id: daemons-env-tests
+        name: daemons-env tests
+        entry: scripts/tests/test-daemons-env
+        language: system
+        pass_filenames: false
+        files: ^(mise/\.config/mise/config(\.[a-z]+)?\.toml|scripts/(mask-new-daemons|tests/test-daemons-env))$

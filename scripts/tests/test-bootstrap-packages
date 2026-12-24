@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Checks that the mise config declares the apt packages the dotfiles call, as
+# mise itself reads it. Installs nothing.
+#
+# Run: scripts/tests/test-bootstrap-packages     (or `mise run test`)
+
+set -euo pipefail
+
+repo="$(cd "$(dirname "$0")/../.." && pwd)"
+readonly repo
+scratch="$(mktemp -d)"
+readonly scratch
+trap 'rm -rf "${scratch}"' EXIT
+
+# declared: the apt packages a headless machine gets, one per line. Run from an
+# empty directory, so only the repo's global config is read.
+declared() {
+    (
+        cd "${scratch}"
+        MISE_CONFIG_DIR="${repo}/mise/.config/mise" MISE_ENV="" \
+            MISE_TRUSTED_CONFIG_PATHS="${repo}" \
+            mise bootstrap packages status --json
+    ) | python3 -c '
+import json, sys
+for package in json.load(sys.stdin)["apt"]["packages"]:
+    if package["desired_state"] == "present":
+        print(package["package"])
+'
+}
+
+packages="$(declared)"
+failures=0
+total=0
+for package in zsh build-essential pkg-config unzip socat xclip tree git-lfs bubblewrap; do
+    total=$((total + 1))
+    if grep -qxF -- "${package}" <<<"${packages}"; then
+        printf 'ok    apt:%s is declared\n' "${package}"
+    else
+        printf 'FAIL  apt:%s is not declared\n' "${package}"
+        failures=$((failures + 1))
+    fi
+done
+
+printf '\n%s/%s passed\n' "$((total - failures))" "${total}"
+((failures == 0))

@@ -2,6 +2,8 @@
 # is `mise bootstrap`, driven by mise/.config/mise/config.toml.
 # CI installs the same versions via jdx/mise-action, so local hooks and the
 # pipeline run identical tools.
+# CI caches the tools until a mise config file changes, so "latest" moves there
+# only then, and may be older or newer than on this machine.
 
 [tools]
 gitleaks = "latest"
@@ -63,9 +65,12 @@ description = "Run the repo's own tests"
 run = [
   "scripts/tests/test-agent-orchestrator",
   "scripts/tests/test-agent-setup",
+  "scripts/tests/test-bootstrap-packages",
+  "scripts/tests/test-daemons-env",
   "scripts/tests/test-impeccable-offline",
   "scripts/tests/test-opencode-free",
   "scripts/tests/test-skill-log",
   "scripts/tests/test-skill-offline",
+  "scripts/tests/test-zsh-setup",
   "scripts/tests/test-ztp",
 ]

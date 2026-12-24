@@ -8,7 +8,7 @@
 #   agent-setup            install what is missing
 #   agent-setup --check    report what would change, touch nothing
 #
-# Safe to re-run. Links only the skill adapters Claude Code needs, adds the
+# Safe to re-run. Installs Claude Code, links only the skill adapters it needs, adds the
 # AskUserQuestion hook and autoCompactWindow to each Claude Code settings.json,
 # adds the default preferences those files lack, installs the declared Claude Code plugins,
 # runs the agent-sidebar plugin's agent-sidebar-setup and installs the pinned
@@ -28,8 +28,49 @@ say()  { printf '  %s\n' "$*"; }
 head_() { printf '\n%s\n' "$*"; }
 would() { (( CHECK )) && { say "would: $*"; return 1; }; return 0; }
 
+# A new shell that has not activated mise finds none of its tools, or finds Windows'
+# npx through WSL's PATH. From $HOME, so no project's own versions are picked up.
+use_mise_tools() {
+  local mise="${HOME}/.local/bin/mise" paths
+  [[ -x "$mise" ]] || return 0
+  if paths="$(cd "$HOME" && "$mise" bin-paths)" && [[ -n "$paths" ]]; then
+    export PATH="${paths//$'\n'/:}:${PATH}"
+  fi
+}
+
+# Every program this script and the setups it runs look up by name. Windows' npm
+# would install into the Windows profile instead of this home.
+refuse_windows_tools() {
+  local cmd found
+  for cmd in node npm npx git curl jq uv tmux; do
+    found="$(command -v "$cmd")" || continue
+    found="$(realpath "$found")"
+    [[ "$found" == /mnt/* ]] || continue
+    echo "${cmd} is the Windows one, ${found}, which would work on the Windows side" >&2
+    echo "install the Linux tools with 'mise bootstrap', then run agent-setup again" >&2
+    exit 1
+  done
+}
+
 require_cmd() {
   command -v "$1" >/dev/null 2>&1 || { echo "missing required command: $1" >&2; exit 1; }
+}
+
+# Claude Code's own installer puts the binary in ~/.local/bin and keeps it updated from
+# there, so only that path counts as installed. Running it, rather than testing that it
+# exists, also catches an install that broke off.
+install_claude_code() {
+  local claude="${HOME}/.local/bin/claude" version
+  head_ "Claude Code"
+  if version="$("$claude" --version 2>/dev/null)"; then
+    say "present  ${version}"
+    return
+  fi
+  say "not installed"
+  would "curl -fsSL https://claude.ai/install.sh | bash" || return 0
+  curl -fsSL https://claude.ai/install.sh | bash
+  version="$("$claude" --version)" || { echo "claude --version fails after the install" >&2; return 1; }
+  say "installed ${version} - run 'claude' once to log in"
 }
 
 install_peon_ping() {
@@ -59,8 +100,11 @@ install_skills() {
     missing=1
     would "npx -y skills add ${repo} --skill ${skill} -g -y -a claude-code" || continue
     say "adding   ${skill}"
-    npx -y skills add "$repo" --skill "$skill" -g -y -a claude-code
-    if [[ ! -e "${HOME}/.agents/skills/${skill}" ]]; then
+    # Without /dev/null npx reads the rest of the list. One skill that fails does not
+    # stop the others: require_declared_skills names it at the end.
+    npx -y skills add "$repo" --skill "$skill" -g -y -a claude-code </dev/null \
+      || say "failed   ${skill}"
+    if [[ ! -e "${HOME}/.agents/skills/${skill}" && -e "${HOME}/.claude/skills/${skill}" ]]; then
       # Non-interactive installs land in ~/.claude/skills as a copy; move into
       # the canonical pool and replace with the adapter symlink.
       mv "${HOME}/.claude/skills/${skill}" "${HOME}/.agents/skills/${skill}"
@@ -68,6 +112,18 @@ install_skills() {
     fi
   done < "$SKILL_LIST"
   (( missing )) || say "all declared skills present"
+}
+
+# The last step of a real run, so a skill that did not arrive fails it by name.
+require_declared_skills() {
+  [[ -f "$SKILL_LIST" ]] || return 0
+  local skill absent=()
+  for skill in $(awk '!/^[[:space:]]*#/ && NF { print $2 }' "$SKILL_LIST"); do
+    [[ -e "${HOME}/.agents/skills/${skill}" ]] || absent+=("$skill")
+  done
+  (( ${#absent[@]} )) || return 0
+  echo "declared skills not installed: ${absent[*]}" >&2
+  return 1
 }
 
 # settings.json is Claude Code's own and not in this repo, so the settings this
@@ -336,19 +392,24 @@ install_frontend_kit() {
 
 report_undeclared() {
   head_ "in the pool but not declared"
-  local declared owned
+  local declared owned plugin="${AGENT_SIDEBAR_PLUGIN:-${HOME}/.tmux/plugins/agent-sidebar}"
   declared="$( { grep -vE '^\s*#|^\s*$' "$SKILL_LIST" || true; } | awk '{print $2}')"
   # Skills dotfiles tracks are its own, not leftovers; `npx skills remove` would delete them.
   owned="$( { git -C "$DOTFILES" ls-files -- agents/.agents/skills 2>/dev/null || true; } | cut -d/ -f4)"
+  # So are the ones the agent-sidebar plugin's setup links into the pool.
+  owned+=$'\n'"$(ls "${plugin}/skills" 2>/dev/null || true)"
   comm -23 <(ls "${HOME}/.agents/skills" 2>/dev/null | sort) <(printf '%s\n' "$declared" "$owned" | sort -u) \
     | sed 's/^/  /' | grep . || say "none"
   say "remove any you no longer want with: npx skills remove <name>"
 }
 
 main() {
+  use_mise_tools
+  refuse_windows_tools
   require_cmd curl
   require_cmd npx
   (( CHECK )) && echo "check mode - nothing will be modified"
+  install_claude_code
   install_peon_ping
   install_skills
   link_claude_skills
@@ -363,6 +424,7 @@ main() {
   report_undeclared
   head_ "next"
   say "mise bootstrap dotfiles apply"
+  (( CHECK )) || require_declared_skills
 }
 
 main "$@"

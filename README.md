@@ -150,6 +150,10 @@ mise -E daemons bootstrap --only packages
 Use only this command: `mise -E daemons bootstrap packages apply` and `--no-hooks` skip the step that masks the units, so both daemons would start.
 
 Their units are masked, so nothing runs until you say so.
+
+It also adds you to the `docker` group, so that `docker` needs no `sudo` from your next login on.
+**That group is as good as root**: whoever is in it can start a container that mounts the whole disk and change any file, without a password, and so can every program and agent you run.
+To leave it, run `sudo gpasswd -d "$USER" docker`; the next install adds you again.
 In WSL, start them in one distro only: all distros share one network.
 
 ```bash

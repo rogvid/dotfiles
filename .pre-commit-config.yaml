@@ -168,4 +168,4 @@ repos:
         entry: scripts/tests/test-daemons-env
         language: system
         pass_filenames: false
-        files: ^(mise/\.config/mise/config(\.[a-z]+)?\.toml|scripts/(mask-new-daemons|tests/test-daemons-env))$
+        files: ^(mise/\.config/mise/config(\.[a-z]+)?\.toml|scripts/(mask-new-daemons|join-docker-group|tests/test-daemons-env))$

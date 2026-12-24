@@ -4,8 +4,8 @@
 # Claude Code config dirs, ~/.claude and a ~/.claude-work account.
 #
 # curl, npm and npx are stubs that fail loudly, so nothing here reaches the network:
-# peon-ping is already "installed", the manifest declares no skills, and the
-# design checkers are put in place by hand before the run that would install them.
+# Claude Code and peon-ping are already "installed", the manifest declares no skills,
+# and the design checkers are put in place by hand before the run that would install them.
 # Only the last design-checker runs swap npm and curl for stubs that note their
 # arguments, to drive the checkers' real --install paths.
 #
@@ -55,6 +55,10 @@ export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
 ln -s "${DOTFILES}/agents/.agents" "${HOME}/.agents"
 printf '#!/bin/sh\n' >"${HOME}/.claude/hooks/peon-ping/peon.sh"
 chmod +x "${HOME}/.claude/hooks/peon-ping/peon.sh"
+readonly claude_bin="${HOME}/.local/bin/claude"
+mkdir -p "${claude_bin%/*}"
+printf '#!/bin/sh\necho "1.2.3 (Claude Code)"\n' >"${claude_bin}"
+chmod +x "${claude_bin}"
 printf '# nothing declared\n' >"${DOTFILES}/agents/.agents/skills.list"
 cp -R "${repo}/agents/.agents/design-checkers" "${DOTFILES}/agents/.agents/"
 cp -R "${repo}/agents/.agents/frontend" "${DOTFILES}/agents/.agents/"
@@ -204,6 +208,7 @@ check "and the other one" links_to_pool "${work}/grilling" grilling
 check "the links are relative, like npx skills makes them" \
     same "$(readlink "${work}/grilling")" ../../.agents/skills/grilling
 check "the default config dir keeps its existing link" links_to_pool "${claude}/agent-sidebar" agent-sidebar
+check "an installed Claude Code is left alone" contains "${out}" "present  1.2.3 (Claude Code)"
 check "a dir without SKILL.md is not linked" not test -e "${work}/not-a-skill"
 check "a skill Claude Code owns is not replaced" same "$(cat "${claude}/grilling/SKILL.md")" own
 check "and the run says why it was skipped" contains "${out}" "skipped  ${claude}/grilling - not a symlink"
@@ -491,6 +496,39 @@ hugin_pane="$(new_pane hugin "${hugin_agent}")"
 check "a restarted Hugin is found" lookup_finds "${hugin_pane}"
 gate "${worker_pane}" "${payload}"
 check "a restarted Hugin's new pane id is the one named" denied_towards "${hugin_pane}"
+
+# Claude Code is missing: the stub installer puts a stand-in where the real one does.
+readonly claude_stubs="${scratch}/claude-stubs"
+mkdir -p "${claude_stubs}"
+cat >"${claude_stubs}/curl" <<STUB
+#!/bin/sh
+echo "curl \$*" >>"${scratch}/claude-runs"
+cat "${scratch}/claude-installer"
+STUB
+chmod +x "${claude_stubs}/curl"
+mv "${claude_bin}" "${scratch}/claude-stand-in"
+printf 'cp "%s" "%s"\n' "${scratch}/claude-stand-in" "${claude_bin}" >"${scratch}/claude-installer"
+
+out="$(PATH="${claude_stubs}:${PATH}" agent-setup --check 2>&1)"
+check "--check reports the missing Claude Code" \
+    contains "${out}" "would: curl -fsSL https://claude.ai/install.sh | bash"
+check "--check downloads no installer" not test -e "${scratch}/claude-runs"
+check "--check installs no Claude Code" not test -e "${claude_bin}"
+
+out="$(PATH="${claude_stubs}:${PATH}" agent-setup 2>&1)"
+check "a real run installs Claude Code" contains "${out}" "installed 1.2.3 (Claude Code)"
+check "and claude --version works" same "$("${claude_bin}" --version)" "1.2.3 (Claude Code)"
+PATH="${claude_stubs}:${PATH}" agent-setup >/dev/null 2>&1
+check "a second run downloads nothing" \
+    same "$(cat "${scratch}/claude-runs")" "curl -fsSL https://claude.ai/install.sh"
+
+rm "${claude_bin}"
+printf 'exit 0\n' >"${scratch}/claude-installer"
+setup_status=0
+out="$(PATH="${claude_stubs}:${PATH}" agent-setup 2>&1)" || setup_status=$?
+check "an install that leaves no working claude fails the run" not same "${setup_status}" 0
+check "and says so" contains "${out}" "claude --version fails after the install"
+cp "${scratch}/claude-stand-in" "${claude_bin}"
 
 rm "${HOME}/.claude/hooks/peon-ping/peon.sh"
 out="$(agent-setup --check 2>&1 || true)"

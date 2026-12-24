@@ -78,7 +78,7 @@ echo '/home/x/.oh-my-zsh/custom/plugins/fzf-tab  https://github.com/Aloxaf/fzf-t
 check "a missing repo" reports "drift: repos - fix with: mise bootstrap --only repos"
 check "is named, and the ones in order are not" reports $'only repos\n  /home/x/.oh-my-zsh/custom'
 in_order
-echo '/home/x/.oh-my-zsh  https://github.com/ohmyzsh/ohmyzsh.git  dirty' >"${scratch}/state/repos"
+echo '/home/x/.oh-my-zsh  https://github.com/ohmyzsh/ohmyzsh.git        dirty    local changes' >"${scratch}/state/repos"
 check "local changes in a repo are not drift" silent
 : >"${scratch}/state/repos-exit-0"
 echo 'mise nothing configured in [bootstrap.repos]' >"${scratch}/state/repos"

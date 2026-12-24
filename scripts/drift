@@ -39,7 +39,7 @@ report "services" "mise bootstrap --only packages,services" $? "$out"
 
 # Local changes in a checkout are yours, and applying would not touch them.
 if ! out=$(mise bootstrap repos status --missing 2>&1); then
-  out=$(grep -v -E ' (current|dirty)$' <<<"$out")
+  out=$(grep -v -E ' (current|dirty)( |$)' <<<"$out")
   [[ -n $out ]] && report "repos" "mise bootstrap --only repos" 1 "$out"
 fi
 

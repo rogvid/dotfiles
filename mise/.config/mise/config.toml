@@ -94,6 +94,8 @@ codex = "latest"
 container-use = "latest" # was install-container-use.sh
 restic = "latest"
 "github:danielmiessler/fabric" = "latest"
+"github:Backblaze/B2_Command_Line_Tool" = "latest"
+"pipx:yubikey-manager" = "5.9.2"
 
 # ---------------------------------------------------------------------------
 # Machine setup. `mise bootstrap` applies everything below; `mise bootstrap

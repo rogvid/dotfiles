@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
-# Report where this machine has drifted from mise/.config/mise/config.toml.
+# Report where this machine has drifted from mise/.config/mise/config.toml and
+# from what agent-setup installs.
+#
+#   drift            check everything
+#   drift --quick    leave out agent-setup, which takes about a second
 #
 # Silent and exit 0 when the machine matches. Otherwise prints what drifted and
-# the command that fixes it, and exits 1. Runs offline in well under a second,
-# so it is cheap enough for the repo's mise `enter` hook.
-#
-# Deliberately left out: `mise bootstrap repos status`. While you work in this
-# repo the checkout is dirty or ahead of origin, so it would always report.
+# the command that fixes it, and exits 1. --quick stays offline and well under a
+# second, cheap enough for the repo's mise `enter` hook.
 set -uo pipefail
+
+quick=0
+[[ "${1:-}" == --quick ]] && quick=1
 
 export MISE_OFFLINE=1
 drifted=0
@@ -33,9 +37,27 @@ report "packages" "mise bootstrap --only packages" $? \
 out=$(mise bootstrap services status --missing 2>&1)
 report "services" "mise bootstrap --only packages,services" $? "$out"
 
+# Local changes in a checkout are yours, and applying would not touch them.
+if ! out=$(mise bootstrap repos status --missing 2>&1); then
+  out=$(grep -v -E ' (current|dirty)( |$)' <<<"$out")
+  [[ -n $out ]] && report "repos" "mise bootstrap --only repos" 1 "$out"
+fi
+
+out=$(mise bootstrap user status --missing 2>&1)
+report "login shell" "mise bootstrap --only user" $? "$out"
+
 # `mise ls --missing` exits 0 either way, so its output is the signal.
 out=$(mise ls --missing 2>/dev/null)
 [[ -n $out ]]
 report "tools" "mise install" $(( $? == 0 )) "$out"
+
+# agent-setup --check exits 0 with work to do, and marks each piece `would:`.
+# Any other exit means it could not check.
+if ((!quick)); then
+  if out=$("$(dirname "$0")/.local/bin/agent-setup" --check 2>&1); then
+    out=$(grep -E '^ *would: ' <<<"$out" | sed 's/^ *would: //')
+  fi
+  [[ -n $out ]] && report "agent setup" "agent-setup" 1 "$out"
+fi
 
 exit "$drifted"

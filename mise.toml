@@ -50,7 +50,7 @@ run = "scripts/drift"
 # Surface drift the moment a shell enters this repo, while it is still fresh.
 # Silent when there is none. Needs `mise activate` in the shell (zsh/.zshrc).
 [hooks]
-enter = "{{ config_root }}/scripts/drift || true"
+enter = "{{ config_root }}/scripts/drift --quick || true"
 
 [tasks.secrets]
 description = "Scan the full git history for secrets"
@@ -67,6 +67,7 @@ run = [
   "scripts/tests/test-agent-setup",
   "scripts/tests/test-bootstrap-packages",
   "scripts/tests/test-daemons-env",
+  "scripts/tests/test-drift",
   "scripts/tests/test-impeccable-offline",
   "scripts/tests/test-opencode-free",
   "scripts/tests/test-skill-log",

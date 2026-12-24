@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# Checks what scripts/drift reports, with a stand-in mise and agent-setup, so
+# it neither reads nor changes this machine.
+#
+# Run: scripts/tests/test-drift     (or `mise run test`)
+
+set -euo pipefail
+
+repo="$(cd "$(dirname "$0")/../.." && pwd)"
+readonly repo
+scratch="$(mktemp -d)"
+readonly scratch
+trap 'rm -rf "${scratch}"' EXIT
+
+failures=0
+total=0
+check() {
+    local name="$1"
+    shift
+    total=$((total + 1))
+    if "$@"; then
+        printf 'ok    %s\n' "${name}"
+    else
+        printf 'FAIL  %s\n' "${name}"
+        failures=$((failures + 1))
+    fi
+}
+
+# drift finds agent-setup beside itself, so a copy of it gets the stand-in.
+mkdir -p "${scratch}/scripts/.local/bin" "${scratch}/bin" "${scratch}/state"
+cp "${repo}/scripts/drift" "${scratch}/scripts/drift"
+
+# Each part prints ${state}/<part> and, as --missing does, exits 1 if a line
+# there is not in order. `mise ls --missing` always exits 0.
+cat >"${scratch}/bin/mise" <<'EOF'
+#!/usr/bin/env bash
+part=tools
+[[ $1 == bootstrap ]] && part=$2
+cat "${STATE}/${part}" 2>/dev/null
+[[ ${part} == tools || -e "${STATE}/${part}-exit-0" ]] && exit 0
+! grep -qvE ' (applied|installed|current|set)$' "${STATE}/${part}" 2>/dev/null
+EOF
+cat >"${scratch}/scripts/.local/bin/agent-setup" <<'EOF'
+#!/usr/bin/env bash
+[[ $1 == --check ]] || { echo "ran without --check"; exit 9; }
+cat "${STATE}/agent-setup"
+exit "$(cat "${STATE}/agent-setup-exit" 2>/dev/null || echo 0)"
+EOF
+chmod +x "${scratch}/bin/mise" "${scratch}/scripts/.local/bin/agent-setup"
+
+in_order() {
+    rm -f "${scratch}/state/"*
+    echo '/home/x/.zshrc  symlink  ~/.dotfiles/zsh/.zshrc  applied' >"${scratch}/state/dotfiles"
+    echo 'apt  zsh  5.9  installed' >"${scratch}/state/packages"
+    echo '/home/x/.oh-my-zsh  https://github.com/ohmyzsh/ohmyzsh.git  current' >"${scratch}/state/repos"
+    echo '/usr/bin/zsh  /usr/bin/zsh  set' >"${scratch}/state/user"
+    printf 'skills -> ~/.agents/skills\n  present  grilling\n' >"${scratch}/state/agent-setup"
+}
+drift() { STATE="${scratch}/state" PATH="${scratch}/bin:${PATH}" "${scratch}/scripts/drift" "$@" 2>&1; }
+
+silent() { local out; out="$(drift "$@")" && [[ -z "${out}" ]]; }
+# reports <text> [args]: exit 1, with that text in the output.
+reports() {
+    local out text="$1"
+    shift
+    if out="$(drift "$@")"; then return 1; fi
+    [[ "${out}" == *"${text}"* ]]
+}
+
+in_order
+check "a machine in order: silent, exit 0" silent
+
+echo 'apt  libnss3  -  missing' >>"${scratch}/state/packages"
+check "a missing apt package" reports "apt  libnss3  -  missing"
+
+in_order
+echo '/home/x/.oh-my-zsh/custom/plugins/fzf-tab  https://github.com/Aloxaf/fzf-tab.git  missing' >>"${scratch}/state/repos"
+check "a missing repo" reports "drift: repos - fix with: mise bootstrap --only repos"
+check "is named, and the ones in order are not" reports $'only repos\n  /home/x/.oh-my-zsh/custom'
+in_order
+echo '/home/x/.oh-my-zsh  https://github.com/ohmyzsh/ohmyzsh.git        dirty    local changes' >"${scratch}/state/repos"
+check "local changes in a repo are not drift" silent
+: >"${scratch}/state/repos-exit-0"
+echo 'mise nothing configured in [bootstrap.repos]' >"${scratch}/state/repos"
+check "no declared repos are not drift" silent
+
+in_order
+echo '/bin/bash  /usr/bin/zsh  differs' >"${scratch}/state/user"
+check "another login shell" reports "drift: login shell - fix with: mise bootstrap --only user"
+
+in_order
+printf '  would: npx -y skills add x/y --skill lavish -g\n' >>"${scratch}/state/agent-setup"
+check "a missing skill" reports $'fix with: agent-setup\n  npx -y skills add x/y --skill lavish'
+check "--quick leaves agent-setup out" silent --quick
+in_order
+echo 'npx is required' >"${scratch}/state/agent-setup"
+echo 1 >"${scratch}/state/agent-setup-exit"
+check "an agent-setup that cannot check says why" reports "npx is required"
+
+printf '\n%s/%s passed\n' "$((total - failures))" "${total}"
+((failures == 0))

@@ -177,3 +177,11 @@ repos:
         language: system
         pass_filenames: false
         files: ^(mise/\.config/mise/config(\.[a-z]+)?\.toml|scripts/(mask-new-daemons|join-docker-group|tests/test-daemons-env))$
+
+      # A stand-in mise and agent-setup, so it reads nothing of this machine.
+      - id: drift-tests
+        name: drift tests
+        entry: scripts/tests/test-drift
+        language: system
+        pass_filenames: false
+        files: ^scripts/(drift|tests/test-drift)$

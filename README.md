@@ -44,6 +44,7 @@ It also installs the pinned Chrome DevTools MCP server that only frontend worker
 That is one value for every account, so no launch line needs to pass `--settings` for it.
 Claude Code compacts about 33k tokens below the window ([model-config.md](https://code.claude.com/docs/en/model-config.md) lines 989 and 993: a 400k window compacts at about 367k, a 1M window at about 967k), so sessions compact near 467k.
 It also adds the preferences in [`claude-settings.json`](agents/.agents/claude-settings.json) (theme, effort level and the like) to a file that lacks them, and never changes one that is set.
+It adds deny rules that keep Claude from reading `.env` and `deployment_secrets/*/secrets.json` in a project, and never removes a rule.
 The plugins in [`claude-plugins.list`](agents/.agents/claude-plugins.list) are installed into `~/.claude` only.
 Run it once after `mise bootstrap`; `agent-setup --check` shows what it would do.
 Then log in to claude once on each account you use.

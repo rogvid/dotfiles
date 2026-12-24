@@ -156,7 +156,16 @@ check "--check reports the dangling link" contains "${out}" "would: remove dangl
 check "--check links nothing" not test -e "${work}/agent-sidebar"
 check "--check removes nothing" test -L "${claude}/gone"
 check "--check installs no tmux plugins" not grep -q "tpm install" "${scratch}/plugin-runs"
-check "--check runs the plugin's setup with --check" same "$(cat "${scratch}/plugin-runs")" "plugin setup --check"
+[[ -e "${HOME}/.tmux.conf" ]] && { echo "the scratch home already has a .tmux.conf" >&2; exit 1; }
+printf "%s\n" "set -g @plugin 'tmux-plugins/tpm'" "set -g @plugin 'someone/not-there' # why" \
+    "# set -g @plugin 'someone/commented-out'" >"${HOME}/.tmux.conf"
+tmux_check="$(agent-setup --check 2>&1)"
+check "--check names a tmux plugin that is missing" contains "${tmux_check}" "would: install the tmux plugin someone/not-there"
+check "and none that is there or commented out" not grep -qE 'tmux plugin (tmux-plugins/tpm|someone/commented)' <<<"${tmux_check}"
+sed -i '/not-there/d' "${HOME}/.tmux.conf"
+check "--check asks nothing when every tmux plugin is there" contains "$(agent-setup --check 2>&1)" "all declared tmux plugins present"
+rm "${HOME}/.tmux.conf"
+check "--check runs the plugin's setup with --check" same "$(sort -u "${scratch}/plugin-runs")" "plugin setup --check"
 check "--check reports the missing hook" contains "${out}" "would: add the AskUserQuestion hook to ${settings}"
 check "--check reports the stale autoCompactWindow" \
     contains "${out}" "would: set autoCompactWindow to 500000 in ${settings}"

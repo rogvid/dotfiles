@@ -166,11 +166,11 @@ It stops with a message if Docker or Tailscale already has an apt source of its 
 
 ## Drift
 
-Some changes never reach `git status`: an app replaces its symlink with a real file, a new script or `[dotfiles]` entry has not been applied yet, or a declared tool, package or service is not installed.
+Some changes never reach `git status`: an app replaces its symlink with a real file, a new script or `[dotfiles]` entry has not been applied yet, or a declared tool, package, service or repo is not installed, the login shell is another one, or `agent-setup` has something left to do, such as a missing skill.
 `mise run drift` checks all of those and prints only what is wrong, with the command that fixes it.
 
 It also runs by itself whenever a shell enters this repo (the `enter` hook in `mise.toml`), and stays silent when the machine matches.
-It takes about 150 ms and never touches the network.
+There it takes about 200 ms, never touches the network, and leaves out `agent-setup`, whose check takes about a second (`scripts/drift --quick`).
 
 ```text
 drift: packages - fix with: mise bootstrap --only packages

@@ -355,7 +355,16 @@ install_tmux_plugins() {
     would "git clone https://github.com/tmux-plugins/tpm ${tpm}" || return 0
     git clone --quiet https://github.com/tmux-plugins/tpm "$tpm"
   fi
-  would "${tpm}/bin/install_plugins" || return 0
+  if (( CHECK )); then
+    local plugin missing=0
+    while read -r plugin; do
+      [[ -d "${HOME}/.tmux/plugins/${plugin##*/}" ]] && continue
+      missing=1
+      say "would: install the tmux plugin ${plugin}"
+    done < <(sed -nE "s/^[[:space:]]*set(-option)? +-g +@plugin +['\"]([^'\"]+)['\"].*/\2/p" "${HOME}/.tmux.conf" 2>/dev/null)
+    (( missing )) || say "all declared tmux plugins present"
+    return 0
+  fi
   "${tpm}/bin/install_plugins" | sed 's/^/  /'
 }
 

@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Checks for wsl/ssh-relay: however many shells start, one relay serves the SSH
+# agent socket, and a relay that runs keeps its socket. It runs in a scratch
+# home with the real ssh-add and a stand-in socat, so it never reaches an agent.
+#
+# Run: scripts/tests/test-ssh-relay     (or `mise run test`)
+
+set -euo pipefail
+
+repo="$(cd "$(dirname "$0")/../.." && pwd)"
+readonly repo
+scratch="$(mktemp -d)"
+readonly scratch
+readonly socket="${scratch}/.ssh/agent.sock"
+
+# The scratch path is in the command line of this test's relays only.
+relays() { pgrep -f "UNIX-LISTEN:${socket}," || true; }
+stop_relays() {
+    relays | xargs -r kill -9
+    while [[ -n "$(relays)" ]]; do sleep 0.05; done
+}
+trap 'stop_relays; rm -rf "${scratch}"' EXIT
+
+# Listens where socat would and hangs up on every caller, as a relay does when
+# Windows has no agent running.
+mkdir -p "${scratch}/bin"
+cat >"${scratch}/bin/socat" <<'EOF'
+#!/usr/bin/env python3
+import os, socket, sys
+path, *options = sys.argv[1].removeprefix("UNIX-LISTEN:").split(",")
+if "unlink-early" in options and os.path.exists(path):
+    os.unlink(path)
+server = socket.socket(socket.AF_UNIX)
+server.bind(path)
+server.listen()
+while True:
+    server.accept()[0].close()
+EOF
+chmod +x "${scratch}/bin/socat"
+
+new_shell() {
+    HOME="${scratch}" SSH_AUTH_SOCK="${socket}" PATH="${scratch}/bin:${PATH}" \
+        "${repo}/wsl/ssh-relay"
+}
+
+failures=0
+total=0
+check() {
+    local name="$1"
+    shift
+    total=$((total + 1))
+    if "$@"; then
+        printf 'ok    %s\n' "${name}"
+    else
+        printf 'FAIL  %s\n' "${name}"
+        failures=$((failures + 1))
+    fi
+}
+same() { [[ "$1" == "$2" ]]; }
+
+check "the first shell prints nothing" same "$(new_shell 2>&1)" ""
+first="$(relays)"
+check "and starts one relay, without ~/.ssh to begin with" same "$(wc -w <<<"${first}")" 1
+inode="$(stat -c %i "${socket}")"
+
+for _ in 1 2 3; do new_shell; done
+check "later shells start none while the agent is off" same "$(relays)" "${first}"
+check "and leave the running relay its socket" same "$(stat -c %i "${socket}")" "${inode}"
+
+stop_relays
+check "a killed relay leaves its socket behind" test -S "${socket}"
+new_shell
+check "the next shell replaces it" same "$(relays | wc -w)" 1
+
+stop_relays
+for _ in 1 2 3 4 5 6 7 8; do new_shell & done
+wait
+check "eight shells at once start one relay" same "$(relays | wc -w)" 1
+
+printf '\n%s/%s passed\n' "$((total - failures))" "${total}"
+((failures == 0))

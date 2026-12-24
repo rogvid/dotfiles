@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Make the Windows SSH agent answer on SSH_AUTH_SOCK in WSL: socat listens on
+# the socket and starts npiperelay for each connection. zsh/.zshrc runs this
+# in every shell; it starts a relay only when none listens on the socket.
+set -euo pipefail
+
+: "${SSH_AUTH_SOCK:?names the socket to listen on}"
+command -v socat >/dev/null || exit 0
+
+# ssh-add exits 2 when nothing listens on the socket. It exits 1 when a relay
+# answers but Windows has no agent running or no keys in it, and another relay
+# would not change that.
+relay_missing() {
+  local status=0
+  ssh-add -l >/dev/null 2>&1 || status=$?
+  [[ $status -eq 2 ]]
+}
+
+relay_missing || exit 0
+(umask 077 && mkdir -p "$(dirname "$SSH_AUTH_SOCK")")
+
+# The lock is for shells that start together, as when tmux restores a session:
+# the first starts the relay, the rest then find it.
+exec 9>"$SSH_AUTH_SOCK.lock"
+flock -w 5 9 || exit 0
+relay_missing || exit 0
+
+# unlink-early: replace the socket a dead relay left behind.
+# 9>&-: a relay that kept the lock's file open would hold it for good.
+setsid socat UNIX-LISTEN:"$SSH_AUTH_SOCK",fork,unlink-early \
+  EXEC:"$HOME/.local/bin/npiperelay.exe -ei -s //./pipe/openssh-ssh-agent",nofork \
+  </dev/null >/dev/null 2>&1 9>&- &
+
+# Hold the lock until the relay answers, a second at most.
+for _ in {1..20}; do
+  relay_missing || break
+  sleep 0.05
+done

@@ -144,6 +144,8 @@ To install both without starting either:
 mise -E daemons bootstrap --only packages
 ```
 
+Use only this command: `mise -E daemons bootstrap packages apply` and `--no-hooks` skip the step that masks the units, so both daemons would start.
+
 Their units are masked, so nothing runs until you say so.
 In WSL, start them in one distro only: all distros share one network.
 

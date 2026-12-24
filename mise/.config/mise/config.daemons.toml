@@ -3,6 +3,10 @@
 #
 #   mise -E daemons bootstrap --only packages
 #
+# Use that command only. `mise -E daemons bootstrap packages apply` and
+# `--no-hooks` skip the hook below, so they would start both daemons; mise has
+# no setting that prevents it.
+#
 # It installs both but starts neither. Every WSL distro shares one network, so
 # a second dockerd or tailscaled would change the first one's interfaces and
 # firewall rules. README.md has the commands that start them.

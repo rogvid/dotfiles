@@ -50,6 +50,20 @@ check "oomguard and desktop declare none of them" same "$(declared oomguard,desk
 check "the daemons env declares all six" same "$(declared daemons)" \
     "containerd.io docker-buildx-plugin docker-ce docker-ce-cli docker-compose-plugin tailscale"
 
+# The hook is all that keeps the daemons from starting, so the command
+# the README gives must run it. mise runs pre-packages before the packages.
+runs_hook() {
+    local plan
+    plan="$(
+        cd "${scratch}/empty"
+        MISE_CONFIG_DIR="${repo}/mise/.config/mise" MISE_ENV=daemons \
+            MISE_TRUSTED_CONFIG_PATHS="${repo}" \
+            mise bootstrap --only packages --dry-run 2>&1
+    )" || return
+    [[ "${plan}" == *mask-new-daemons* ]]
+}
+check "the documented command runs the masking hook" runs_hook
+
 # Stand-ins that record the call instead of making it.
 printf '#!/bin/sh\necho "$*" >>"%s/calls"\n' "${scratch}" >"${scratch}/bin/systemctl"
 printf '#!/bin/sh\nexec "$@"\n' >"${scratch}/bin/sudo"

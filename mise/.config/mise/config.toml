@@ -38,7 +38,7 @@ go = "latest"
 ruff = "latest"
 atuin = "latest"
 eza = "latest"
-"github:astral-sh/uv" = "latest"
+uv = "latest" # by this name: mise installs pipx: tools with it, but not with github:astral-sh/uv
 "github:astral-sh/ruff" = "latest"
 lazygit = "latest"
 lazydocker = "latest"
@@ -95,7 +95,9 @@ container-use = "latest" # was install-container-use.sh
 restic = "latest"
 "github:danielmiessler/fabric" = "latest"
 "github:Backblaze/B2_Command_Line_Tool" = "latest"
-"pipx:yubikey-manager" = "5.9.2"
+# --managed-python: pyscard, which it needs, has no Linux wheel and is compiled.
+# Ubuntu's own python3 has no Python.h for that; the Python uv downloads does.
+"pipx:yubikey-manager" = { version = "5.9.2", uvx_args = "--managed-python" }
 
 # ---------------------------------------------------------------------------
 # Machine setup. `mise bootstrap` applies everything below; `mise bootstrap

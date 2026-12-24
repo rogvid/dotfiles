@@ -1,0 +1,8 @@
+{
+  "agentPushNotifEnabled": true,
+  "effortLevel": "high",
+  "feedbackDrafts": "off",
+  "skipWorkflowUsageWarning": true,
+  "theme": "dark-ansi",
+  "tui": "fullscreen"
+}

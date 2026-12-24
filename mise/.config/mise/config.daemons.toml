@@ -1,0 +1,37 @@
+# Docker Engine and Tailscale from their own apt repositories, loaded only by
+# the `daemons` env. No profile loads it and ztp.sh never adds it; ask for it:
+#
+#   mise -E daemons bootstrap --only packages
+#
+# Use that command only. `mise -E daemons bootstrap packages apply` and
+# `--no-hooks` skip the hook below, so they would start both daemons; mise has
+# no setting that prevents it.
+#
+# It installs both but starts neither. Every WSL distro shares one network, so
+# a second dockerd or tailscaled would change the first one's interfaces and
+# firewall rules. README.md has the commands that start them.
+
+[bootstrap.hooks]
+# Before the sources and packages: their install scripts enable and start every
+# unit that is not masked by then.
+pre-packages = "~/.dotfiles/scripts/mask-new-daemons"
+
+[bootstrap.apt.sources.docker]
+uris = "https://download.docker.com/linux/ubuntu"
+components = "stable"
+key = "https://download.docker.com/linux/ubuntu/gpg"
+fingerprint = "9DC8 5822 9FC7 DD38 854A E2D8 8D81 803C 0EBF CD88"
+
+[bootstrap.apt.sources.tailscale]
+uris = "https://pkgs.tailscale.com/stable/ubuntu"
+# The same key for every Ubuntu release.
+key = "https://pkgs.tailscale.com/stable/ubuntu/noble.asc"
+fingerprint = "2596 A99E AAB3 3821 893C 0A79 458C A832 957F 5868"
+
+[bootstrap.packages]
+"apt:docker-ce" = { os = "linux" }
+"apt:docker-ce-cli" = { os = "linux" }
+"apt:containerd.io" = { os = "linux" }
+"apt:docker-buildx-plugin" = { os = "linux" }
+"apt:docker-compose-plugin" = { os = "linux" }
+"apt:tailscale" = { os = "linux" }

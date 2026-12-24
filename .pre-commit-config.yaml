@@ -161,3 +161,11 @@ repos:
         language: system
         pass_filenames: false
         files: ^(mise/\.config/mise/config(\.[a-z]+)?\.toml|scripts/tests/test-bootstrap-packages)$
+
+      # Docker and Tailscale stay opt-in and start nothing. Installs nothing.
+      - id: daemons-env-tests
+        name: daemons-env tests
+        entry: scripts/tests/test-daemons-env
+        language: system
+        pass_filenames: false
+        files: ^(mise/\.config/mise/config(\.[a-z]+)?\.toml|scripts/(mask-new-daemons|tests/test-daemons-env))$

@@ -66,6 +66,7 @@ run = [
   "scripts/tests/test-agent-orchestrator",
   "scripts/tests/test-agent-setup",
   "scripts/tests/test-bootstrap-packages",
+  "scripts/tests/test-daemons-env",
   "scripts/tests/test-impeccable-offline",
   "scripts/tests/test-opencode-free",
   "scripts/tests/test-skill-log",

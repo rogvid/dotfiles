@@ -114,6 +114,7 @@ To remove an account, delete its alias, its `[dotfiles]` entries and its config 
 - **`mise/.config/mise/config.toml`** is loaded on every machine: shell, editor, git, CLI tools, scripts - everything a terminal needs.
 - **`mise/.config/mise/config.desktop.toml`** is loaded by the `desktop` profile only: kanata, Obsidian and LocalSend with their launchers, the restic units, and `at` with `atd`. WSL gets none of it - no keyboard to remap, no Linux GUI apps, and possibly no systemd.
 - **`mise/.config/mise/config.oomguard.toml`** is loaded by the `oomguard` env: earlyoom and its settings, which prefer killing headless Chrome. The comments there explain the thresholds.
+- **`mise/.config/mise/config.daemons.toml`** is loaded only when you ask for the `daemons` env: Docker Engine and Tailscale, see [below](#docker-and-tailscale).
 - **`~/.config/mise/miserc.toml`** is not in the repo. `ztp.sh` writes it to record the machine's profile and envs.
 
 `mise config ls` shows which config files a machine loads.
@@ -133,6 +134,32 @@ Every managed path is a symlink into this repo, so editing a config anywhere is 
 | Work on agent-sidebar | Replace `~/.tmux/plugins/agent-sidebar` with a link to its checkout (`ln -sfn <checkout>/main ~/.tmux/plugins/agent-sidebar`), then `tmux source ~/.tmux.conf` |
 
 A desktop app also needs a launcher: copy one of the templates in `desktop/` and add a `mode = "template"` entry to `[dotfiles]` in `config.desktop.toml`.
+
+## Docker and Tailscale
+
+No profile installs these.
+To install both without starting either:
+
+```bash
+mise -E daemons bootstrap --only packages
+```
+
+Use only this command: `mise -E daemons bootstrap packages apply` and `--no-hooks` skip the step that masks the units, so both daemons would start.
+
+Their units are masked, so nothing runs until you say so.
+In WSL, start them in one distro only: all distros share one network.
+
+```bash
+sudo systemctl unmask docker.service docker.socket containerd.service
+sudo systemctl enable --now containerd.service docker.service
+
+sudo systemctl unmask tailscaled.service
+sudo systemctl enable --now tailscaled.service
+sudo tailscale up
+```
+
+Running the install again leaves installed units as they are, started or not.
+It stops with a message if Docker or Tailscale already has an apt source of its own on the machine.
 
 ## Drift
 

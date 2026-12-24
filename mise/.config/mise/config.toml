@@ -133,6 +133,7 @@ restic = "latest"
 "~/.config/mise/config.toml"         = { source = "~/.dotfiles/mise/.config/mise/config.toml" }
 "~/.config/mise/config.desktop.toml" = { source = "~/.dotfiles/mise/.config/mise/config.desktop.toml" }
 "~/.config/mise/config.oomguard.toml" = { source = "~/.dotfiles/mise/.config/mise/config.oomguard.toml" }
+"~/.config/mise/config.daemons.toml" = { source = "~/.dotfiles/mise/.config/mise/config.daemons.toml" }
 # miserc.toml is deliberately not linked: it holds this machine's profile.
 
 # -- git. File-level: ~/.config/git and ~ hold unmanaged neighbours. ---------

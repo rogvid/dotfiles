@@ -235,6 +235,16 @@ check "a skill dotfiles tracks is not offered for removal" \
     not contains "$(undeclared "${out}")" "  agent-sidebar"
 check "an undeclared skill from elsewhere still is" contains "$(undeclared "${out}")" "  grilling"
 
+# The plugin's setup links its own skill into the pool, which dotfiles does not track.
+mkdir -p "${plugin}/skills/from-plugin"
+printf -- '---\nname: from-plugin\n---\n' >"${plugin}/skills/from-plugin/SKILL.md"
+ln -s "${plugin}/skills/from-plugin" "${pool}/from-plugin"
+out="$(agent-setup --check 2>&1)"
+check "a skill the agent-sidebar plugin links is not offered for removal" \
+    not contains "$(undeclared "${out}")" "  from-plugin"
+check "and an undeclared one still is" contains "$(undeclared "${out}")" "  grilling"
+rm "${pool}/from-plugin"
+
 out="$(agent-setup 2>&1)"
 check "a second run changes nothing" \
     contains "${out}" "every Claude Code config dir links every pool skill"

@@ -326,10 +326,12 @@ install_frontend_kit() {
 
 report_undeclared() {
   head_ "in the pool but not declared"
-  local declared owned
+  local declared owned plugin="${AGENT_SIDEBAR_PLUGIN:-${HOME}/.tmux/plugins/agent-sidebar}"
   declared="$( { grep -vE '^\s*#|^\s*$' "$SKILL_LIST" || true; } | awk '{print $2}')"
   # Skills dotfiles tracks are its own, not leftovers; `npx skills remove` would delete them.
   owned="$( { git -C "$DOTFILES" ls-files -- agents/.agents/skills 2>/dev/null || true; } | cut -d/ -f4)"
+  # So are the ones the agent-sidebar plugin's setup links into the pool.
+  owned+=$'\n'"$(ls "${plugin}/skills" 2>/dev/null || true)"
   comm -23 <(ls "${HOME}/.agents/skills" 2>/dev/null | sort) <(printf '%s\n' "$declared" "$owned" | sort -u) \
     | sed 's/^/  /' | grep . || say "none"
   say "remove any you no longer want with: npx skills remove <name>"

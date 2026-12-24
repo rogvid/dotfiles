@@ -189,6 +189,15 @@ restic = "latest"
 # OS packages. `at` and its service are in config.desktop.toml.
 # ---------------------------------------------------------------------------
 [bootstrap.packages]
+"apt:zsh" = { os = "linux" } # the shell zsh/.zshrc is for
+"apt:build-essential" = { os = "linux" } # C compiler and linker, for the cargo: tools
+"apt:pkg-config" = { os = "linux" } # finds libpcsclite-dev's headers for them
+"apt:unzip" = { os = "linux" } # installers that ship as .zip
+"apt:socat" = { os = "linux" } # SSH agent relay in .zshrc
+"apt:xclip" = { os = "linux" } # clipboard aliases and tmux copy
+"apt:tree" = { os = "linux" } # directory previews in .fzf.config
+"apt:git-lfs" = { os = "linux" } # the lfs filter in git/.gitconfig
+"apt:bubblewrap" = { os = "linux" } # sandbox of scripts/.local/bin/mimir
 "apt:luarocks" = { os = "linux" } # LazyVim :checkhealth
 "apt:libpcsclite-dev" = { os = "linux" } # PC/SC headers, for YubiKey tools
 "apt:pcscd" = { os = "linux" } # the PC/SC daemon they talk to the YubiKey through

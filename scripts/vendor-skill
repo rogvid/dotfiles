@@ -185,7 +185,7 @@ prepare_impeccable() {
     s{\A(---\n.*?\n---\n)}{$1\n$ENV{OURS}\n}s or die "no frontmatter in $ARGV\n";
   ' "${copy}/SKILL.md"
   local bundle="${copy}/scripts/modern-screenshot.umd.js"
-  if head -c 512 "${bundle}" | grep -qiE 'licen[cs]e|copyright'; then
+  if grep -qiE 'licen[cs]e|copyright' < <(head -c 512 "${bundle}"); then
     echo "${bundle#"${copy}/"} now starts with a notice of its own; check it, then teach this script to keep it" >&2
     exit 1
   fi

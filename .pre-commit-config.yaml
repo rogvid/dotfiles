@@ -144,7 +144,15 @@ repos:
         entry: scripts/tests/test-ztp
         language: system
         pass_filenames: false
-        files: ^(ztp\.sh|scripts/tests/test-ztp)$
+        files: ^(ztp\.sh|zsh/\.zshrc|scripts/tests/test-ztp)$
+
+      # The apt packages the config declares, as mise reads it. Installs nothing.
+      - id: bootstrap-packages-tests
+        name: bootstrap-packages tests
+        entry: scripts/tests/test-bootstrap-packages
+        language: system
+        pass_filenames: false
+        files: ^(mise/\.config/mise/config(\.[a-z]+)?\.toml|scripts/tests/test-bootstrap-packages)$
 
       # Docker and Tailscale stay opt-in and start nothing. Installs nothing.
       - id: daemons-env-tests

@@ -31,7 +31,8 @@ for package in json.load(sys.stdin)["apt"]["packages"]:
 packages="$(declared)"
 failures=0
 total=0
-for package in zsh build-essential pkg-config unzip socat xclip tree git-lfs bubblewrap; do
+for package in zsh build-essential pkg-config unzip socat xclip tree git-lfs bubblewrap \
+    libnspr4 libnss3 libasound2t64 libfontconfig1 fonts-liberation; do
     total=$((total + 1))
     if grep -qxF -- "${package}" <<<"${packages}"; then
         printf 'ok    apt:%s is declared\n' "${package}"

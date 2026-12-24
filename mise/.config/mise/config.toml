@@ -209,6 +209,44 @@ restic = "latest"
 # it on install, and a declared service fails closed on a headless host without
 # systemd (containers, WSL with it off), stopping the whole bootstrap there.
 
+# What Playwright's Chromium needs to start and to draw text, as its own
+# `playwright install-deps chromium` lists it for Ubuntu 24.04 (1.66.1). The
+# browser itself comes with each project's Playwright. First the libraries:
+"apt:libasound2t64" = { os = "linux" }
+"apt:libatk-bridge2.0-0t64" = { os = "linux" }
+"apt:libatk1.0-0t64" = { os = "linux" }
+"apt:libatspi2.0-0t64" = { os = "linux" }
+"apt:libcairo2" = { os = "linux" }
+"apt:libcups2t64" = { os = "linux" }
+"apt:libdbus-1-3" = { os = "linux" }
+"apt:libdrm2" = { os = "linux" }
+"apt:libgbm1" = { os = "linux" }
+"apt:libglib2.0-0t64" = { os = "linux" }
+"apt:libnspr4" = { os = "linux" }
+"apt:libnss3" = { os = "linux" }
+"apt:libpango-1.0-0" = { os = "linux" }
+"apt:libx11-6" = { os = "linux" }
+"apt:libxcb1" = { os = "linux" }
+"apt:libxcomposite1" = { os = "linux" }
+"apt:libxdamage1" = { os = "linux" }
+"apt:libxext6" = { os = "linux" }
+"apt:libxfixes3" = { os = "linux" }
+"apt:libxkbcommon0" = { os = "linux" }
+"apt:libxrandr2" = { os = "linux" }
+# and what it lists for every browser: fonts, and a display for headed runs.
+"apt:xvfb" = { os = "linux" }
+"apt:fonts-noto-color-emoji" = { os = "linux" }
+"apt:fonts-unifont" = { os = "linux" }
+"apt:libfontconfig1" = { os = "linux" }
+"apt:libfreetype6" = { os = "linux" }
+"apt:xfonts-cyrillic" = { os = "linux" }
+"apt:xfonts-scalable" = { os = "linux" }
+"apt:fonts-liberation" = { os = "linux" }
+"apt:fonts-ipafont-gothic" = { os = "linux" }
+"apt:fonts-wqy-zenhei" = { os = "linux" }
+"apt:fonts-tlwg-loma-otf" = { os = "linux" }
+"apt:fonts-freefont-ttf" = { os = "linux" }
+
 # pcscd admits only users in an active local session, and a WSL session has
 # no seat, so polkit never counts it as one: every PC/SC client, the YubiKey
 # tools included, is turned away. plugdev members may use it from any session.

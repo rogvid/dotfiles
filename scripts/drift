@@ -13,7 +13,8 @@ set -uo pipefail
 quick=0
 [[ "${1:-}" == --quick ]] && quick=1
 
-export MISE_OFFLINE=1
+# Report only: never let mise install what is missing.
+export MISE_OFFLINE=1 MISE_AUTO_INSTALL=0
 drifted=0
 
 # report <what> <fix> <exit code of the --missing check> <details>
@@ -47,7 +48,11 @@ out=$(mise bootstrap user status --missing 2>&1)
 report "login shell" "mise bootstrap --only user" $? "$out"
 
 # `mise ls --missing` exits 0 either way, so its output is the signal.
-out=$(mise ls --missing 2>/dev/null)
+# Offline it leaves out a `latest` tool with no version installed, and only
+# warns that it cannot resolve it, so those warnings count as missing tools.
+out=$(MISE_QUIET=0 mise ls --missing 2>&1 | sed -E \
+  -e 's/^mise WARN +Failed to resolve tool version list for (.+): \[.*/\1  (missing)/' \
+  -e '/^mise WARN/d' | sort -u)
 [[ -n $out ]]
 report "tools" "mise install" $(( $? == 0 )) "$out"
 

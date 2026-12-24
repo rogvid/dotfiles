@@ -135,7 +135,7 @@ Every managed path is a symlink into this repo, so editing a config anywhere is 
 | Manage a new config file | Move it into a package directory here, add a `[dotfiles]` entry, then `mise bootstrap dotfiles apply` |
 | Add an OS package or service | Add it to `[bootstrap.packages]` or `[bootstrap.services]`, then `mise bootstrap --only packages,services` |
 | Upgrade tools | `mise upgrade` - Obsidian is pinned (see the comment in `config.desktop.toml`), so bump its version by hand |
-| Bring a machine up to date | `git -C ~/.dotfiles pull`, then `mise bootstrap` |
+| Bring a machine up to date | `git -C ~/.dotfiles pull`, then `mise bootstrap`, which asks for a yes before it adds apt packages, then `agent-setup` |
 | Work on agent-sidebar | Replace `~/.tmux/plugins/agent-sidebar` with a link to its checkout (`ln -sfn <checkout>/main ~/.tmux/plugins/agent-sidebar`), then `tmux source ~/.tmux.conf` |
 
 The tools are set up for zsh; in bash, `mise x -- <command>` finds them, for example `mise x -- git-wt list`.

@@ -16,6 +16,9 @@ uv = "latest"
 # Skip releases younger than two weeks: a compromised release is usually
 # caught and yanked within days.
 minimum_release_age = "14d"
+# `mise run` installs every missing tool first by default, so `mise run drift`
+# hid what it should report. Run `mise install` yourself; CI does so too.
+task.run_auto_install = false
 
 [tasks.hooks]
 description = "Install the prek git hooks into .git/hooks"

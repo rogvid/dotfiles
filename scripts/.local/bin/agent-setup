@@ -254,6 +254,35 @@ set_auto_compact_window() {
   (( changed )) || say "every valid settings.json has autoCompactWindow ${AUTO_COMPACT_WINDOW}"
 }
 
+# Files that hold secrets, which Claude must not read in any project. Rules are only
+# ever added: what else a file denies or allows is the user's.
+readonly SECRET_DENY_RULES='["Read(./.env)", "Read(./deployment_secrets/*/secrets.json)"]'
+
+deny_secret_files() {
+  head_ "deny rules for secret files -> Claude Code settings"
+  settings_jq_usable || return 0
+  local settings real current missing updated changed=0
+  while IFS=$'\t' read -r settings real; do
+    current="$(read_settings "$real")" || { say "skipped  ${settings} - cannot read it"; continue; }
+    if ! jq -e 'type == "object"
+        and ((.permissions // {}) | type == "object")
+        and ((.permissions.deny // []) | type == "array")' <<<"$current" >/dev/null 2>&1; then
+      say "skipped  ${settings} - not a valid settings file"
+      continue
+    fi
+    missing="$(jq -r --argjson rules "$SECRET_DENY_RULES" \
+      '$rules - (.permissions.deny // []) | join(", ")' <<<"$current")"
+    [[ -n "$missing" ]] || continue
+    changed=1
+    would "deny ${missing} in ${settings}" || continue
+    updated="$(jq --argjson rules "$SECRET_DENY_RULES" \
+      '.permissions.deny = (.permissions.deny // []) + ($rules - (.permissions.deny // []))' <<<"$current")"
+    write_settings "$real" "$updated"
+    say "denied   ${missing} in ${settings}"
+  done < <(claude_settings_files)
+  (( changed )) || say "every valid settings.json has them"
+}
+
 # Preferences a new machine starts with. Only keys a file lacks are added, because
 # Claude Code writes the user's own choices (/theme, /effort) to the same file.
 add_default_settings() {
@@ -438,6 +467,7 @@ main() {
   link_claude_skills
   wire_question_gate
   set_auto_compact_window
+  deny_secret_files
   add_default_settings
   install_claude_plugins
   install_tmux_plugins

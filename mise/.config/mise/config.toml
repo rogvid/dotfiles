@@ -24,6 +24,7 @@ BROWSER = { default = "{% if get_env(name='WSL_DISTRO_NAME', default='') %}{{ en
 [tools]
 doppler = "latest"
 glow = "latest"
+pandoc = "latest" # the release from jgm/pandoc; Ubuntu 24.04 has 3.1
 jj = "latest"
 node = "latest"
 "npm:agent-browser" = "latest"

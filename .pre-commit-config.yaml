@@ -155,6 +155,14 @@ repos:
         pass_filenames: false
         files: ^(wsl/ssh-relay|scripts/tests/test-ssh-relay)$
 
+      # Web addresses go to Windows, with a stand-in powershell.exe.
+      - id: open-browser-tests
+        name: open-browser tests
+        entry: scripts/tests/test-open-browser
+        language: system
+        pass_filenames: false
+        files: ^(mise/\.config/mise/config\.toml|wsl/open-browser|scripts/tests/test-open-browser)$
+
       - id: ztp-tests
         name: ztp tests
         entry: scripts/tests/test-ztp

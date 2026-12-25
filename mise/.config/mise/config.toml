@@ -16,6 +16,10 @@ HALLMARK_PUPPETEER = "{{ get_env(name='XDG_DATA_HOME', default=env.HOME ~ '/.loc
 # Chrome. This launcher starts the newest Playwright Chromium, whatever its versioned
 # folder is called. Other tools that read CHROME_PATH get that Chromium too.
 CHROME_PATH = "{{ env.HOME }}/.local/bin/playwright-chromium"
+# WSL has no browser of its own: gh, xdg-open and others open web addresses in the
+# Windows one. A BROWSER that is already set stays; elsewhere this one is empty,
+# which programs read as not set.
+BROWSER = { default = "{% if get_env(name='WSL_DISTRO_NAME', default='') %}{{ env.HOME }}/.dotfiles/wsl/open-browser{% endif %}" }
 
 [tools]
 doppler = "latest"
@@ -203,6 +207,7 @@ restic = "latest"
 "apt:python3-venv" = { os = "linux" }
 "apt:python-is-python3" = { os = "linux" }
 "apt:unzip" = { os = "linux" } # installers that ship as .zip
+"apt:xdg-utils" = { os = "linux" } # xdg-open, for programs that do not read BROWSER themselves
 "apt:socat" = { os = "linux" } # SSH agent relay in .zshrc
 "apt:xclip" = { os = "linux" } # clipboard aliases and tmux copy
 "apt:tree" = { os = "linux" } # directory previews in .fzf.config

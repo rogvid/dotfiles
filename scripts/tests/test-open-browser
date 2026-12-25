@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Checks that web addresses go to the Windows browser on WSL and that nothing
+# changes elsewhere. A stand-in powershell.exe records the address; no window
+# opens.
+#
+# Run: scripts/tests/test-open-browser     (or `mise run test`)
+
+set -euo pipefail
+
+repo="$(cd "$(dirname "$0")/../.." && pwd)"
+readonly repo
+scratch="$(mktemp -d)"
+readonly scratch
+trap 'rm -rf "${scratch}"' EXIT
+
+mkdir "${scratch}/bin" "${scratch}/empty"
+cat >"${scratch}/bin/powershell.exe" <<EOF
+#!/bin/sh
+printf '%s\n' "\$OPEN_BROWSER_URL" >"${scratch}/address"
+printf '%s\n' "\$WSLENV" >"${scratch}/wslenv"
+printf '%s\n' "\$*" >"${scratch}/arguments"
+EOF
+chmod +x "${scratch}/bin/powershell.exe"
+
+mise="$(command -v mise)"
+readonly mise
+
+# browser_env [NAME=value...]: BROWSER in a shell with these variables after it
+# has loaded mise. Run from an empty directory, so only the repo's global
+# config is read.
+browser_env() {
+    # shellcheck disable=SC2016 # the inner shell expands it
+    (
+        cd "${scratch}/empty"
+        env -u BROWSER -u WSL_DISTRO_NAME -u __MISE_DIFF -u __MISE_SESSION \
+            HOME=/home/someone MISE_DATA_DIR="${scratch}/data" \
+            MISE_CACHE_DIR="${scratch}/cache" MISE_STATE_DIR="${scratch}/state" \
+            MISE_CONFIG_DIR="${repo}/mise/.config/mise" MISE_ENV="" \
+            MISE_TRUSTED_CONFIG_PATHS="${repo}" "$@" \
+            bash -c 'eval "$("$0" env --shell bash)" && printf "%s\n" "${BROWSER:-}"' "${mise}"
+    )
+}
+
+open_address() {
+    rm -f "${scratch}/address"
+    PATH="${scratch}/bin:${PATH}" "${repo}/wsl/open-browser" "$@" 2>/dev/null
+}
+
+failures=0
+total=0
+check() {
+    local name="$1"
+    shift
+    total=$((total + 1))
+    if "$@"; then
+        printf 'ok    %s\n' "${name}"
+    else
+        printf 'FAIL  %s\n' "${name}"
+        failures=$((failures + 1))
+    fi
+}
+same() { [[ "$1" == "$2" ]] || { printf '      got: %s\n' "$1"; return 1; }; }
+refused() { ! open_address "$@" && [[ ! -e "${scratch}/address" ]]; }
+
+check "on WSL, BROWSER is the opener" same \
+    "$(browser_env WSL_DISTRO_NAME=Ubuntu)" "/home/someone/.dotfiles/wsl/open-browser"
+check "on WSL, a BROWSER already set stays" same \
+    "$(browser_env WSL_DISTRO_NAME=Ubuntu BROWSER=mine)" "mine"
+check "elsewhere, BROWSER stays empty" same "$(browser_env)" ""
+check "elsewhere, a BROWSER already set stays" same "$(browser_env BROWSER=mine)" "mine"
+
+address="https://example.com/login?code=a&state='b';c d#e"
+open_address "${address}"
+check "the address arrives whole" same "$(cat "${scratch}/address")" "${address}"
+check "WSL hands it to Windows" grep -qE '(^|:)OPEN_BROWSER_URL$' "${scratch}/wslenv"
+check "it is not on the command line" same \
+    "$(grep -c example.com "${scratch}/arguments" || true)" "0"
+
+check "a program is refused" refused calc.exe
+check "a file is refused" refused file:///etc/passwd
+check "no address is refused" refused
+
+printf '\n%s/%s passed\n' "$((total - failures))" "${total}"
+((failures == 0))

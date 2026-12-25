@@ -20,6 +20,7 @@ CHROME_PATH = "{{ env.HOME }}/.local/bin/playwright-chromium"
 [tools]
 doppler = "latest"
 glow = "latest"
+pandoc = "latest" # the release from jgm/pandoc; Ubuntu 24.04 has 3.1
 jj = "latest"
 node = "latest"
 "npm:agent-browser" = "latest"

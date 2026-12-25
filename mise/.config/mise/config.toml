@@ -35,6 +35,9 @@ terraform = "latest"
 "github:sxyazi/yazi" = "latest"
 yazi = "latest"
 terragrunt = "latest"
+# Microsoft's own package on PyPI. Not its apt repository: declared twice with
+# different key files, as on a machine set up by hand, it makes every apt run fail.
+azure-cli = "latest"
 go = "latest"
 ruff = "latest"
 atuin = "latest"

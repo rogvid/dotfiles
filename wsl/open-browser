@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Opens a web address in the default Windows browser. mise sets BROWSER to this
+# on WSL (mise/.config/mise/config.toml), and xdg-open, gh and others call it.
+#
+# Our own few lines, because the usual wslview comes from wslu, whose project
+# is gone from GitHub and which Ubuntu dropped after 24.04.
+
+set -euo pipefail
+
+# Windows would run a program or open a file just as readily as a web page.
+if [[ $# -ne 1 || ! "${1,,}" =~ ^https?:// ]]; then
+    echo "open-browser: takes one http or https address" >&2
+    exit 2
+fi
+
+# Through the environment, not the command line, where PowerShell would read
+# an address with & or ' in it as code.
+export OPEN_BROWSER_URL="$1"
+export WSLENV="${WSLENV:+${WSLENV}:}OPEN_BROWSER_URL"
+# shellcheck disable=SC2016 # PowerShell expands it
+exec powershell.exe -NoProfile -NonInteractive -Command \
+    'Start-Process $env:OPEN_BROWSER_URL' </dev/null

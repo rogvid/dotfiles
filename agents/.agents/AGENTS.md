@@ -26,10 +26,8 @@ Project configuration takes precedence over this file.
 
 ## Asking questions
 
-While Hugin runs in tmux session `hugin`, a hook denies AskUserQuestion to every other tmux session.
-
 - Decide yourself anything that privacy, security, quality, simplicity or long-term maintainability settles, and name the decision in your report.
-- Send anything else to Hugin with `agent-msg send <Hugin's pane id> "..."`, with the options and your recommendation, then end your turn. The answer is pasted into your pane.
+- Ask Rogvi anything else in your own session.
 
 ## Workers
 

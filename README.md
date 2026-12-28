@@ -41,7 +41,8 @@ Then it runs the plugin's own `agent-sidebar-setup`, which links its skill and t
 Where the plugin is installed, `agent-setup` also adds the `WorktreeCreate` hook that lets `claude --worktree` make its worktree with `git-wt`, unless a `settings.json` has such a hook already.
 Last it installs the pinned design checkers, `hallmark-sloplint` and `impeccable-detect` ([how-to](agents/.agents/design-checkers/README.md)); the Hallmark skill itself is vendored and updated with `scripts/vendor-skill hallmark <commit>`.
 It also installs the pinned Chrome DevTools MCP server that only frontend workers start (below).
-`settings.json` is Claude Code's own and not in this repo, so `agent-setup` merges the two settings this repo owns into each Claude account's file: the AskUserQuestion hook and `autoCompactWindow` 500000.
+`settings.json` is Claude Code's own and not in this repo, so `agent-setup` sets the one setting this repo owns in each Claude account's file: `autoCompactWindow` 500000.
+It also takes out the AskUserQuestion hook that earlier versions added.
 That is one value for every account, so no launch line needs to pass `--settings` for it.
 Claude Code compacts about 33k tokens below the window ([model-config.md](https://code.claude.com/docs/en/model-config.md) lines 989 and 993: a 400k window compacts at about 367k, a 1M window at about 967k), so sessions compact near 467k.
 It also adds the preferences in [`claude-settings.json`](agents/.agents/claude-settings.json) (theme, effort level and the like) to a file that lacks them, and never changes one that is set.

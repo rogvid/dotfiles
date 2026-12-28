@@ -1,29 +1,27 @@
 ---
 name: agent-orchestrator
-description: Find, start or message Hugin - Rogvi's desk, formerly "the orchestrator" - the one claude session, in tmux session `hugin` and shown with M-1, that keeps track of all the other agents. Use when a task mentions Hugin or the orchestrator, when you need to report to it, or when asked to start it. For agents in general (agent-scan, agent-msg, spawning workers) use the agent-sidebar skill.
+description: Find or start the home session - the one claude session in Rogvi's home repo, in tmux session `home` and shown with M-1, where Hugin ("the orchestrator") used to be. Use when a task mentions the home session, the M-1 popup or the `agent-orchestrator` command, or when asked to start it. For agents in general (agent-scan, agent-msg, spawning workers) use the agent-sidebar skill.
 ---
 
-# Hugin, the desk
+# The home session
 
-Hugin is Rogvi's desk: one claude session that keeps track of all the other agents and relays his decisions to them.
-It used to be called the orchestrator.
-It is the tmux session `hugin`, which M-1 shows in a popup on the user's screen and hides again; it keeps running while hidden.
-The agent-sidebar's settings hide it (`hide = ["hugin"]`), so the sidebar and the status bar leave it out, but `agent-scan --json` still lists it with `"hidden": true`.
+The home session is one claude session in Rogvi's home repo.
+M-1 used to show Hugin, the desk, once called the orchestrator; the command kept the name `agent-orchestrator`.
+It is the tmux session `home`, which M-1 shows in a popup on the user's screen and hides again; it keeps running while hidden.
+The agent-sidebar's settings hide it (`hide = ["home"]`), so the sidebar and the status bar leave it out, but `agent-scan --json` still lists it with `"hidden": true`.
 
-- Its home is the main worktree of its own private repo, `~/personal/projects/hugin/main` ([rogvid/hugin](https://github.com/rogvid/hugin)), so `agent-scan` shows its `project` as `hugin`.
-- It runs as `claude --agent hugin --remote-control Hugin`, so the Claude app lists it as `Hugin` (no other agent has Remote Control on); its identity is `profiles/hugin/IDENTITY.md` in that repo, its rules are in `lovir/`, its memory in `munin/memory/`.
-  Change them in that repo, through a PR Rogvi approves.
-- Its pane, when it runs: `agent-orchestrator pane`, which fails unless exactly one Hugin agent runs.
-- Message it like any other agent, with `agent-msg send PANE "..."` (agent-sidebar skill, section 3).
+- Its folder is the main worktree of the home repo, `~/personal/projects/home/main` ([rogvid/home](https://github.com/rogvid/home)), or the folder `HOME_REPO` names, so `agent-scan` shows its `project` as `home`.
+- It runs as `claude --remote-control Home`, so the Claude app lists it as `Home` (no other agent has Remote Control on); what it is for is in that repo's `AGENTS.md`.
+- Its pane, when it runs: `agent-orchestrator pane`, which fails unless exactly one claude agent runs in the session.
 
 ## Starting it
 
-- `agent-orchestrator start` creates the session if there is none, without showing it, and prints the pane running Hugin.
+- `agent-orchestrator start` creates the session if there is none, without showing it, and prints the pane running its agent.
   It fails when an existing session does not have exactly one.
   Start it only when the user asks.
-- It types `claude --agent hugin --remote-control Hugin` into a shell in the home, on the claude account the tmux option `@agent-orchestrator-account` names (`tmux show-options -gv @agent-orchestrator-account`; `tmux.conf` sets it), else on the caller's.
+- It types `claude --remote-control Home` into a shell in the home repo, on the claude account the tmux option `@agent-orchestrator-account` names (`tmux show-options -gv @agent-orchestrator-account`; `tmux.conf` sets it), else on the caller's.
   The names are the ones `agent-sidebar-tmux accounts` lists.
   When this machine has no such account, it says so and starts nothing.
-- Without the hugin repo, it says how to clone it and starts nothing.
-- Before it starts claude, it marks the home trusted on that account (`projects[FOLDER].hasTrustDialogAccepted` in the account's `.claude.json`), since claude's trust prompt would otherwise exit on Enter.
+- Without the home repo (an `AGENTS.md` in that folder), it says how to clone it and starts nothing.
+- Before it starts claude, it marks the folder trusted on that account (`projects[FOLDER].hasTrustDialogAccepted` in the account's `.claude.json`), since claude's trust prompt would otherwise exit on Enter.
 - `agent-orchestrator toggle` (M-1) is for the human: it opens a popup.

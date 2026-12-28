@@ -32,7 +32,7 @@ The script is safe to re-run, and re-running it is how to move the repo or switc
 The GitHub login matters even though the repo is public: mise reuses the `gh` token, and without it the GitHub-hosted tools exhaust the anonymous API rate limit.
 Clones use https; switch with `git remote set-url origin git@github.com:rogvid/dotfiles.git` once an SSH key is set up for pushing.
 
-### Agents and Hugin
+### Agents and the home session
 
 `agent-setup` installs the agent tooling dotfiles cannot carry: programs with their own installers and skills fetched from upstream repos.
 It first installs Claude Code with [its own installer](https://code.claude.com/docs/en/setup), which puts `claude` in `~/.local/bin` and updates it from there.
@@ -41,7 +41,8 @@ Then it runs the plugin's own `agent-sidebar-setup`, which links its skill and t
 Where the plugin is installed, `agent-setup` also adds the `WorktreeCreate` hook that lets `claude --worktree` make its worktree with `git-wt`, unless a `settings.json` has such a hook already.
 Last it installs the pinned design checkers, `hallmark-sloplint` and `impeccable-detect` ([how-to](agents/.agents/design-checkers/README.md)); the Hallmark skill itself is vendored and updated with `scripts/vendor-skill hallmark <commit>`.
 It also installs the pinned Chrome DevTools MCP server that only frontend workers start (below).
-`settings.json` is Claude Code's own and not in this repo, so `agent-setup` merges the two settings this repo owns into each Claude account's file: the AskUserQuestion hook and `autoCompactWindow` 500000.
+`settings.json` is Claude Code's own and not in this repo, so `agent-setup` sets the one setting this repo owns in each Claude account's file: `autoCompactWindow` 500000.
+It also takes out the AskUserQuestion hook that earlier versions added.
 That is one value for every account, so no launch line needs to pass `--settings` for it.
 Claude Code compacts about 33k tokens below the window ([model-config.md](https://code.claude.com/docs/en/model-config.md) lines 989 and 993: a 400k window compacts at about 367k, a 1M window at about 967k), so sessions compact near 467k.
 It also adds the preferences in [`claude-settings.json`](agents/.agents/claude-settings.json) (theme, effort level and the like) to a file that lacks them, and never changes one that is set.
@@ -50,23 +51,23 @@ The plugins in [`claude-plugins.list`](agents/.agents/claude-plugins.list) are i
 Run it once after `mise bootstrap`; `agent-setup --check` shows what it would do.
 Then log in to claude once on each account you use.
 
-In tmux, M-1 shows Hugin in a popup and M-1 again hides it.
-Hugin is Rogvi's desk: the claude session that keeps track of all the other agents, defined in its own private repo, [rogvid/hugin](https://github.com/rogvid/hugin).
-Clone it once with `git-wt clone git@github.com:rogvid/hugin.git ~/personal/projects/hugin`.
-The first M-1 creates the tmux session `hugin` and starts `claude --agent hugin --remote-control Hugin` in that repo's main worktree.
+In tmux, M-1 shows the home session in a popup and M-1 again hides it.
+The home session is a claude session in Rogvi's home repo, [rogvid/home](https://github.com/rogvid/home), listed in the Claude app as `Home`.
+Clone the repo once with `git-wt clone git@github.com:rogvid/home.git ~/personal/projects/home`.
+The first M-1 creates the tmux session `home` and starts `claude --remote-control Home` in that repo's main worktree.
 Nothing else needs setting up by hand:
 
 - Claude's "trust this folder?" prompt, whose default answer exits, does not appear: `agent-orchestrator` marks that one folder trusted in the account's `.claude.json` before starting claude.
 - It starts on the default claude account, `~/.claude`, unless the tmux option `@agent-orchestrator-account` names another (see [Adding an agent account](#adding-an-agent-account)).
   On a machine without the named account, M-1 says so on the status line and starts nothing; `agent-sidebar-tmux accounts` lists the ones there are.
-- Without the hugin repo, M-1 says how to clone it and starts nothing.
+- Without the home repo, M-1 says how to clone it and starts nothing.
 
 ### Frontend workers
 
 Frontend development and review workers get three vendored skills, `gemini-frontend-design`, `ux-usability-foundations` and a guides-only `modern-web-guidance` that never reaches the network (in `~/.agents/skills` like Hallmark, updated with `scripts/vendor-skill`), plus a pinned, quiet Chrome DevTools MCP server and a log of their Skill tool calls.
 Impeccable is vendored as a trial skill beside them: upstream's skill with a launcher of our own that runs the engine `impeccable-detect` installs, sends nothing and downloads nothing ([how-to](agents/.agents/frontend/README.md#impeccable-trial)).
 The server and the log come only from the launch line, never from a global setting.
-Hugin starts such a worker with:
+Start such a worker with:
 
 ```bash
 launch="claude --mcp-config ~/.agents/frontend/mcp.json --settings ~/.agents/frontend/settings.json -- \"\$(cat $brief)\""
@@ -109,7 +110,7 @@ For a claude account named `acme`:
    Only a dir outside the naming pattern would need `agent-setup`, its test and `~/.config/agent-sidebar/accounts` extended.
 5. **Login**: run `claude-acme` and `/login`.
    `agent-sidebar-tmux accounts` lists the account from then on, as `claude acme ~/.claude-acme`; it looks for `.claude.json` (codex: `auth.json`, pi: `agent/auth.json`).
-6. **Orchestrator**, only if it should run on this account rather than the personal one: `set -g @agent-orchestrator-account 'acme'` in `tmux/.tmux.conf`, re-source tmux, and restart the `hugin` session.
+6. **Orchestrator**, only if it should run on this account rather than the personal one: `set -g @agent-orchestrator-account 'acme'` in `tmux/.tmux.conf`, re-source tmux, and restart the `home` session.
 
 To remove an account, delete its alias, its `[dotfiles]` entries and its config dir, and unset `@agent-orchestrator-account` if it names it.
 

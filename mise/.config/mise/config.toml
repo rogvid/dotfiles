@@ -185,8 +185,8 @@ restic = "latest"
 # File-level: ~/.config/agent-sidebar may also hold this machine's accounts
 # file (see agent-sidebar-tmux).
 "~/.config/agent-sidebar/config.toml" = { source = "~/.dotfiles/agent-sidebar/.config/agent-sidebar/config.toml" }
-# Hugin (agent-orchestrator, M-1) lives in its own repo, rogvid/hugin,
-# cloned with git-wt to ~/personal/projects/hugin; nothing to link here.
+# The home session (agent-orchestrator, M-1) runs in its own repo, rogvid/home,
+# cloned with git-wt to ~/personal/projects/home; nothing to link here.
 
 # -- scripts. Each file, not the directory: ~/.local/bin also holds mise,
 #    claude and other installers' binaries. `manifest = "git"` links only

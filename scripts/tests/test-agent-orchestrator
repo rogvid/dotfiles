@@ -7,8 +7,8 @@
 # popup, come straight out of tmux.conf, so the test and the config cannot
 # drift apart.
 #
-# HOME is a scratch folder with Hugin's home linked the way
-# mise bootstrap links it, and claude is a stand-in that notes where and on
+# HOME is a scratch folder with the home repo's main worktree in it, and
+# codex and claude are stand-ins: claude is one that notes where and on
 # which account it was started. The accounts come from the agent-sidebar
 # plugin's agent-sidebar-tmux: AGENT_SIDEBAR_PLUGIN, else where TPM puts it.
 #
@@ -50,6 +50,7 @@ echo "\$*" >>"${scratch}/args"
 # Stays running, so agent-scan sees it as the agent it stands in for.
 sleep 600
 EOF
+printf '#!/bin/sh\nsleep 600\n' >"${scratch}/bin/codex"
 chmod +x "${scratch}/bin/"*
 
 t() { tmux -L "${socket}" "$@"; }
@@ -64,10 +65,10 @@ export UV_CACHE_DIR UV_PYTHON_INSTALL_DIR
 export HOME="${scratch}/home" XDG_CONFIG_HOME="${scratch}/home/.config"
 # An agent running this test would hand its own account on to the session.
 unset CLAUDE_CONFIG_DIR CODEX_HOME PI_CODING_AGENT_DIR
-# Hugin's home: the hugin repo's main worktree, with its agent definition.
-readonly home="${HOME}/personal/projects/hugin/main"
-mkdir -p "${home}/.claude/agents"
-echo '---' >"${home}/.claude/agents/hugin.md"
+# The home repo's main worktree, with its instructions for the agent.
+readonly home="${HOME}/personal/projects/home/main"
+mkdir -p "${home}"
+echo '---' >"${home}/AGENTS.md"
 
 t -f "${scratch}/tmux.conf" new-session -d -s main -x 160 -y 45
 t new-session -d -s other -x 160 -y 45
@@ -99,7 +100,7 @@ not() { ! "$@"; }
 equals() { [[ "$($1)" == "$2" ]]; }
 exists() { [[ -e "$1" ]]; }
 clients() { t list-clients -F '#{session_name}' | sort | tr '\n' ' '; }
-has_session() { t has-session -t "=hugin"; }
+has_session() { t has-session -t "=home"; }
 started() { cat "${scratch}/started"; }
 started_count() { wc -l <"${scratch}/started"; }
 trusted() {
@@ -115,45 +116,45 @@ act() {
 check "client attached" equals clients "main "
 
 press M-1
-check "M-1 creates Hugin's session" has_session
-check "in Hugin's home, a real folder" equals \
-    "t display-message -p -t =hugin: #{pane_current_path}" "${home}"
+check "M-1 creates the home session" has_session
+check "in the home repo, a real folder" equals \
+    "t display-message -p -t =home: #{pane_current_path}" "${home}"
 check "and starts claude there on the default account" equals started \
     "$(realpath "${home}") default"
-check "as Hugin, reachable from the Claude app" equals "cat ${scratch}/args" \
-    "--agent hugin --remote-control Hugin"
+check "as Home, reachable from the Claude app" equals "cat ${scratch}/args" \
+    "--remote-control Home"
 check "trusting the home on that account first" trusted "${HOME}/.claude.json"
 check "in a .claude.json only its owner can read" equals \
     "mode ${HOME}/.claude.json" 600
-check "M-1 shows it in a popup" equals clients "hugin main "
+check "M-1 shows it in a popup" equals clients "home main "
 
 press M-1
 check "M-1 in the popup closes it" equals clients "main "
-check "and leaves Hugin running" has_session
+check "and leaves the session running" has_session
 
 press M-1
-check "M-1 shows it again" equals clients "hugin main "
+check "M-1 shows it again" equals clients "home main "
 press M-1
 check "and closes it" equals clients "main "
 check "without starting claude again" equals started_count 1
 
-t switch-client -t =hugin
-check "a terminal switched to it" equals clients "hugin "
+t switch-client -t =home
+check "a terminal switched to it" equals clients "home "
 press M-1
 check "goes back where it came from on M-1" equals clients "main "
 
 # M-1 and M-3 take each other's place instead of opening a popup in a popup.
 press M-1
-check "M-1 shows Hugin" equals clients "hugin main "
+check "M-1 shows the home session" equals clients "home main "
 press M-3
-check "M-3 in Hugin's popup swaps it for the scratch popup" equals \
+check "M-3 in the home popup swaps it for the scratch popup" equals \
     clients "main popup "
-check "which starts in the terminal's folder, not Hugin's" equals \
+check "which starts in the terminal's folder, not the home repo" equals \
     "t display-message -p -t =popup: #{pane_current_path}" \
     "$(t display-message -p -t =main: '#{pane_current_path}')"
 press M-1
-check "M-1 in the scratch popup swaps it for Hugin" equals \
-    clients "hugin main "
+check "M-1 in the scratch popup swaps it for the home session" equals \
+    clients "home main "
 press M-1
 check "which M-1 still closes" equals clients "main "
 press M-3
@@ -182,9 +183,9 @@ tmux -L "${host}" new-session -d -s second -x 160 -y 45 \
     "env -u TMUX tmux -L ${socket} attach -t other"
 check "a second terminal is attached" equals clients "main other "
 press M-1
-check "M-1 shows Hugin in the first" equals clients "hugin main other "
+check "M-1 shows the home session in the first" equals clients "home main other "
 check "the second is the one active last" second_active_last
-act toggle "$(popup_client hugin)"
+act toggle "$(popup_client home)"
 check "M-1 typed in the popup still closes it" equals clients "main other "
 press M-3
 check "M-3 shows the scratch popup in the first" equals clients "main other popup "
@@ -199,14 +200,14 @@ in_mode() { grep -qx 1 < <(t list-panes -a -F '#{pane_in_mode}'); }
 check "with no binding failing on the way" not in_mode
 
 # start, without a client, as a script or another agent would.
-t kill-session -t =hugin
+t kill-session -t =home
 rm "${scratch}/started"
 echo '{"numStartups": 7, "projects": {"/elsewhere": {"allowedTools": []}}}' \
     >"${HOME}/.claude.json"
 chmod 600 "${HOME}/.claude.json"
 pane="$(act start)"
 check "start creates the session and prints its pane" equals \
-    "t display-message -p -t =hugin: #{pane_id}" "${pane}"
+    "t display-message -p -t =home: #{pane_id}" "${pane}"
 check "and shows nothing" equals clients "main "
 check "and starts claude in it" equals started "$(realpath "${home}") default"
 check "trust is added to an existing .claude.json" trusted "${HOME}/.claude.json"
@@ -214,29 +215,46 @@ check "keeping everything else in it" equals \
     "jq -c [.numStartups,.projects[\"/elsewhere\"]] ${HOME}/.claude.json" '[7,{"allowedTools":[]}]'
 check "start on an existing session prints its pane" equals "act start" "${pane}"
 
-# The active pane can be a shell split beside Hugin.
-shell_pane="$(t split-window -P -F '#{pane_id}' -t =hugin:)"
-check "a shell split beside Hugin has the focus" equals \
-    "t display-message -p -t =hugin: #{pane_id}" "${shell_pane}"
+# The active pane can be a shell split beside the agent.
+shell_pane="$(t split-window -P -F '#{pane_id}' -t =home:)"
+check "a shell split beside the agent has the focus" equals \
+    "t display-message -p -t =home: #{pane_id}" "${shell_pane}"
 check "pane still names the agent" equals "act pane" "${pane}"
 check "and so does start" equals "act start" "${pane}"
-second_agent="$(t split-window -P -F '#{pane_id}' -t "${pane}" 'claude --agent hugin')"
-check "two Hugin agents: pane refuses" not act pane
+second_agent="$(t split-window -P -F '#{pane_id}' -t "${pane}" 'claude')"
+check "two claude agents: pane refuses" not act pane
 check "and so does start" not act start
 t kill-pane -t "${second_agent}"
 check "back to one agent" equals "act pane" "${pane}"
+# The agent is the claude in the session "home": not another harness beside
+# it, and not a claude in a session whose name only starts with "home".
+harness_of() {
+    TMUX="$(t display-message -p '#{socket_path},#{pid},0')" agent-scan --json |
+        jq -r --arg pane "$1" '.[] | select(.pane_id == $pane) | .harness'
+}
+other_harness="$(t split-window -P -F '#{pane_id}' -t "${pane}" 'codex')"
+check "a codex beside it is an agent too" equals "harness_of ${other_harness}" codex
+check "but not the one pane names" equals "act pane" "${pane}"
+check "nor the one start names" equals "act start" "${pane}"
+t kill-pane -t "${other_harness}"
+lookalike="$(t new-session -d -P -F '#{pane_id}' -s home-notes -x 160 -y 45 'claude')"
+check "a claude in session home-notes is an agent too" equals \
+    "harness_of ${lookalike}" claude
+check "but pane names the one in home" equals "act pane" "${pane}"
 t respawn-pane -k -t "${pane}"
-check "no Hugin agent: pane refuses" not act pane
+check "no claude agent in home: pane refuses" not act pane
 check "and so does start" not act start
+check "rather than naming the one in home-notes" not equals "act pane" "${lookalike}"
+t kill-session -t =home-notes
 check "rather than naming the shell" not equals "act pane" "${shell_pane}"
 press M-1
-check "M-1 still opens a session whose agent has exited" equals clients "hugin main "
+check "M-1 still opens a session whose agent has exited" equals clients "home main "
 press M-1
 check "and closes it" equals clients "main "
 
 # The account comes from @agent-orchestrator-account, as the one
 # agent-sidebar-tmux accounts lists by that name.
-t kill-session -t =hugin
+t kill-session -t =home
 rm "${scratch}/started"
 mkdir -p "${HOME}/.claude-work"
 echo '{}' >"${HOME}/.claude-work/.claude.json"
@@ -245,13 +263,13 @@ press M-1
 check "@agent-orchestrator-account picks claude's account" equals started \
     "$(realpath "${home}") ${HOME}/.claude-work"
 check "and the whole session stays on it" equals \
-    "t show-environment -t =hugin CLAUDE_CONFIG_DIR" \
+    "t show-environment -t =home CLAUDE_CONFIG_DIR" \
     "CLAUDE_CONFIG_DIR=${HOME}/.claude-work"
 check "trusting the home on that account" trusted "${HOME}/.claude-work/.claude.json"
 press M-1
 check "and M-1 closes it" equals clients "main "
 
-t kill-session -t =hugin
+t kill-session -t =home
 status_line() { grep -qF "$1" < <(tmux -L "${host}" capture-pane -p -t host); }
 t set -g @agent-orchestrator-account nope
 press M-1
@@ -269,11 +287,23 @@ CLAUDE_CONFIG_DIR="${HOME}/.claude-work" act start >/dev/null
 check "unset, it takes the caller's account" equals started \
     "$(realpath "${home}") ${HOME}/.claude-work"
 
-t kill-session -t =hugin
-mv "${home}/.claude/agents/hugin.md" "${scratch}/hugin.md"
-check "a home without Hugin's repo is refused" not act start
+t kill-session -t =home
+mv "${home}/AGENTS.md" "${scratch}/AGENTS.md"
+refusal_says() { grep -qF "$1" < <(act start 2>&1 >/dev/null); }
+check "a folder without the home repo is refused" not act start
+check "saying how to clone it" refusal_says \
+    "git-wt clone git@github.com:rogvid/home.git ~/personal/projects/home"
 check "and no session is created" not has_session
-mv "${scratch}/hugin.md" "${home}/.claude/agents/hugin.md"
+mv "${scratch}/AGENTS.md" "${home}/AGENTS.md"
+
+# HOME_REPO names another folder for the home repo.
+mkdir -p "${scratch}/elsewhere"
+echo '---' >"${scratch}/elsewhere/AGENTS.md"
+rm "${scratch}/started"
+HOME_REPO="${scratch}/elsewhere" act start >/dev/null
+check "HOME_REPO names another folder for the home repo" equals started \
+    "$(realpath "${scratch}/elsewhere") default"
+t kill-session -t =home
 
 printf '\n%s/%s passed\n' "$((total - failures))" "${total}"
 ((failures == 0))

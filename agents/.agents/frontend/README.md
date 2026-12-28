@@ -1,6 +1,6 @@
 ---
 name: frontend-kit
-description: How Hugin starts a frontend development or frontend review worker with the Chrome DevTools MCP server and the Skill-call log, what the three pieces in this folder do, the Impeccable trial skill, and how to move the pins. Read before starting such a worker or changing the kit.
+description: How to start a frontend development or frontend review worker with the Chrome DevTools MCP server and the Skill-call log, what the three pieces in this folder do, the Impeccable trial skill, and how to move the pins. Read before starting such a worker or changing the kit.
 ---
 
 # Frontend kit
@@ -18,7 +18,7 @@ The server and the hook are not: only the launch line below passes them.
 
 ## Starting a frontend worker
 
-This is the line Hugin uses, with the brief in a file as the agent-sidebar skill describes:
+This is the line to use, with the brief in a file as the agent-sidebar skill describes:
 
 ```bash
 launch="claude --mcp-config ~/.agents/frontend/mcp.json --settings ~/.agents/frontend/settings.json -- \"\$(cat $brief)\""

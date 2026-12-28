@@ -8,8 +8,9 @@
 #   agent-setup            install what is missing
 #   agent-setup --check    report what would change, touch nothing
 #
-# Safe to re-run. Installs Claude Code, links only the skill adapters it needs, adds the
-# AskUserQuestion hook and autoCompactWindow to each Claude Code settings.json,
+# Safe to re-run. Installs Claude Code, links only the skill adapters it needs, sets
+# autoCompactWindow in each Claude Code settings.json, removes the retired
+# AskUserQuestion hook from them,
 # adds the default preferences those files lack, installs the declared Claude Code plugins,
 # runs the agent-sidebar plugin's agent-sidebar-setup and installs the pinned
 # design checkers and the frontend workers' DevTools MCP server - run
@@ -190,39 +191,34 @@ write_settings() {
   mv -f "${real}.partial" "$real"
 }
 
-# `|| true` keeps a missing or broken script from blocking the tool, and $HOME
-# makes the command resolve without tmux's PATH.
-# shellcheck disable=SC2016 # $HOME is for the shell that runs the hook
-readonly QUESTION_GATE_COMMAND='"$HOME/.local/bin/agent-question-gate" || true'
+# The AskUserQuestion hook earlier versions added, which sent questions to
+# another session. Its script is gone, so the entry is taken out again: that
+# one command and nothing else of the file's hooks.
+# shellcheck disable=SC2016 # $HOME is the text the hook was registered with
+readonly RETIRED_QUESTION_GATE_COMMAND='"$HOME/.local/bin/agent-question-gate" || true'
 
-wire_question_gate() {
-  head_ "AskUserQuestion gate -> Claude Code settings"
+remove_question_gate() {
+  head_ "retired AskUserQuestion hook -> out of Claude Code settings"
   settings_jq_usable || return 0
   local settings real current updated changed=0
   while IFS=$'\t' read -r settings real; do
     current="$(read_settings "$real")" || { say "skipped  ${settings} - cannot read it"; continue; }
-    if ! jq -e 'type == "object"
-        and ((.hooks // {}) | type == "object")
-        and ((.hooks.PreToolUse // []) | type == "array")' <<<"$current" >/dev/null 2>&1; then
-      say "skipped  ${settings} - not a valid settings file"
-      continue
-    fi
-    if jq -e --arg command "$QUESTION_GATE_COMMAND" '
+    jq -e --arg command "$RETIRED_QUESTION_GATE_COMMAND" '
         any(.hooks.PreToolUse[]?; .matcher? == "AskUserQuestion"
-          and any(.hooks[]?; .command? == $command))' <<<"$current" >/dev/null; then
-      continue
-    fi
+          and any(.hooks[]?; .command? == $command))' <<<"$current" >/dev/null 2>&1 || continue
     changed=1
-    would "add the AskUserQuestion hook to ${settings}" || continue
-    updated="$(jq --arg command "$QUESTION_GATE_COMMAND" '
-      .hooks.PreToolUse = ((.hooks.PreToolUse // []) + [{
-        matcher: "AskUserQuestion",
-        hooks: [{type: "command", command: $command, timeout: 5}]
-      }])' <<<"$current")"
+    would "remove the AskUserQuestion hook from ${settings}" || continue
+    updated="$(jq --arg command "$RETIRED_QUESTION_GATE_COMMAND" '
+      .hooks.PreToolUse |= map(
+        if .matcher? == "AskUserQuestion"
+        then .hooks |= map(select(.command? != $command)) | select(.hooks != [])
+        else . end)
+      | if .hooks.PreToolUse == [] then del(.hooks.PreToolUse) else . end
+      | if .hooks == {} then del(.hooks) else . end' <<<"$current")"
     write_settings "$real" "$updated"
-    say "added    ${settings}"
+    say "unhooked ${settings}"
   done < <(claude_settings_files)
-  (( changed )) || say "every valid settings.json has the hook"
+  (( changed )) || say "no settings.json has the hook"
 }
 
 # Claude Code compacts on its own near 367k on Opus 5.5 without this. Compaction
@@ -507,7 +503,7 @@ main() {
   install_peon_ping
   install_skills
   link_claude_skills
-  wire_question_gate
+  remove_question_gate
   set_auto_compact_window
   deny_secret_files
   add_default_settings

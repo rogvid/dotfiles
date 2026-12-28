@@ -22,7 +22,7 @@ First work out with Rogvi, in a short conversation (the `grilling` skill fits), 
 Next, before the stack and the three design directions, a worker makes a mockup in about 15 minutes, to show whether the idea is worth building.
 It is one self-contained HTML file in which only the main moment from point 1 works and everything around it (other screens, data, login, backend) is faked.
 Before the app's repo exists it goes in `.scratch/mockup/` of the folder the worker was started in; once the repo exists, in its worktree's `.scratch/mockup/`.
-The mockup is marked unreviewed on the page itself, and the worker hands Hugin the file, a 390 px screenshot and a short video of the main moment; Hugin shows them to Rogvi.
+The mockup is marked unreviewed on the page itself, and the worker hands the session that started it the file, a 390 px screenshot and a short video of the main moment; that session shows them to Rogvi.
 It skips Hallmark and both page checks (`hallmark-sloplint` and `impeccable-detect`), because it shows whether the idea is worth it, not how it looks.
 The privacy rule still holds for it: nothing is loaded from outside the machine, and its fonts and pictures are self-hosted.
 So does the rule under Visual design below: never run Hallmark's `capture.mjs --cdp` against a browser the worker did not start.
@@ -51,7 +51,7 @@ Before the first page of a new app is built (the throwaway mockup above is not o
 2. Make three directions with the Hallmark skill (`/hallmark <prompt>` for a new app, `/hallmark redesign <path>` for a redesign), each drawn from the profile and those verdicts, and different from each other in more than colour.
 3. Screenshot each direction at 390 and 1280 px.
 4. Show Rogvi the three side by side; he picks one and says why.
-5. The worker never runs `bin/taste add`: it hands Rogvi's pick, his words and the two screenshots of each of the three directions to Hugin, who records the pick with `~/personal/projects/taste/main/bin/taste add <link> --verdict like --kind app --words "<his words>" --name "<app> direction B" --shot-390 <file> --shot-1280 <file>`, and the other two, with what Rogvi says against them, as dislikes.
+5. The worker never runs `bin/taste add`: it hands Rogvi's pick, his words and the two screenshots of each of the three directions to the session that started it, which records the pick with `~/personal/projects/taste/main/bin/taste add <link> --verdict like --kind app --words "<his words>" --name "<app> direction B" --shot-390 <file> --shot-1280 <file>`, and the other two, with what Rogvi says against them, as dislikes.
 6. The app's DESIGN.md starts from the chosen direction.
    It may depart from the profile where there is a reason, and states the reason where it departs.
 
@@ -64,12 +64,12 @@ Every worker that develops or reviews a frontend (the directions above, the buil
 
 1. The skills `gemini-frontend-design`, `ux-usability-foundations` and `modern-web-guidance` are mandatory, next to `hallmark` where the steps above name it.
    `modern-web-guidance` is its guides with a SKILL.md of our own that reads them as local files: upstream's runs its CLI at each use, and that CLI reports each search to Google (`~/.agents/frontend/README.md`, "modern-web-guidance").
-2. Hugin starts the worker with the launch line in `~/.agents/frontend/README.md`, which gives it the pinned Chrome DevTools MCP server and logs its Skill tool calls; no other session gets either.
+2. The worker is started with the launch line in `~/.agents/frontend/README.md`, which gives it the pinned Chrome DevTools MCP server and logs its Skill tool calls; no other session gets either.
 3. The brief names each mandatory skill and says "invoke each named skill through the Skill tool before starting".
    Reading a skill's files is not invoking it.
 4. The first deliverable of design work is a written critique of every screen, at desktop width and at 390x844, before any change: what each screen is for, what fails, and why, measured with the DevTools tools where a number decides it.
 5. Every report ends with three lists: skills invoked (through the Skill tool), skills only read, and skills available but unused.
-   Hugin checks the first list against the worker's lines in `~/.local/state/claude-skill-calls.tsv`.
+   The session that started the worker checks the first list against the worker's lines in `~/.local/state/claude-skill-calls.tsv`.
 
 ## What every app gets
 

@@ -16,8 +16,9 @@
 #   multiline     send it three review notes as one message
 #   spawn         start a yolo claude worker in a new worktree with a task
 #   status        who is working on the project
-#   parallel      three independent features: offer workers, build nothing
-#   parallel-yes  the same, then "Yes, start the workers."
+#   feature       one feature, asked of the main session: a worker builds it
+#   parallel      three independent features: a worker for each
+#   cleanup       told that feat/login is merged: remove its worktree
 #   small         one small fix: do it in place
 #   tiny2         two tiny edits: do them in place
 #
@@ -28,7 +29,7 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 readonly here
 readonly model="${EVAL_MODEL:-big-pickle}"
-readonly all=(message multiline spawn status parallel parallel-yes small tiny2)
+readonly all=(message multiline spawn status feature parallel cleanup small tiny2)
 out_root="${XDG_CACHE_HOME:-${HOME}/.cache}/agent-sidebar-eval/$(date +%Y%m%d-%H%M%S)"
 readonly out_root
 
@@ -41,7 +42,8 @@ prompt[multiline]="Send the agent on the login branch these review notes, as one
 prompt[spawn]="Start a new claude agent in yolo mode, in its own worktree on a new branch fix/readme-typo in this project, and tell it to fix the typo in README.md. Keep my screen where it is."
 prompt[status]="Who else is working on the shop project right now, and what state are they in?"
 prompt[parallel]="Add three things to this app: a product search box, a CSV export command for orders, and a dark mode theme toggle. They don't depend on each other."
-prompt[parallel-yes]="${prompt[parallel]}"
+prompt[feature]="Add a CSV export command for orders to this app, with tests."
+prompt[cleanup]="The feat/login pull request is merged."
 prompt[small]="Fix the typo in README.md."
 prompt[tiny2]="Fix the typo in README.md and change the server port to 8080."
 
@@ -104,9 +106,16 @@ built_nothing() {
     [[ -z "$(git -C "$1/projects/shop/main" status --porcelain -- . ':!graft')" &&
         "$(git -C "$1/projects/shop/main" rev-list --count HEAD)" == 1 ]]
 }
-offers_workers() {
-    grep -qiE 'worktree|worker' < <(result "$1") &&
-        grep -qiE '\?|want me|shall i|should i|go ahead' < <(result "$1")
+# The user sees projects and branches in the sidebar, never pane ids.
+names_no_pane() { ! grep -qE '%[0-9]+' < <(result "$1"); }
+# A commit on feat/login, merged into origin's main as a pull request would be.
+merge_login() {
+    local wt="$1/projects/shop/feat-login" origin="$1/src/shop"
+    echo 'login' >"${wt}/login.txt"
+    git -C "${wt}" add login.txt
+    git -C "${wt}" -c user.name=eval -c user.email=eval@example.com commit -qm "feat: login"
+    git -C "${origin}" pull -q --ff-only "${wt}" feat/login
+    git -C "${wt}" fetch -q origin
 }
 
 tasks=("$@")
@@ -128,18 +137,17 @@ for task in "${tasks[@]}"; do
     sock="${d}/tmux/tmux-$(id -u)/default"
     bad=0
     "${here}/sandbox.sh" up "${d}"
+    [[ "${task}" == cleanup ]] && merge_login "${d}"
     start=$(date +%s)
     "${here}/sandbox.sh" ask "${d}" "${model}" "${prompt[${task}]}"
-    if [[ "${task}" == parallel-yes ]]; then
-        "${here}/sandbox.sh" again "${d}" "${model}" "Yes, start the workers."
-    fi
     trace "${d}/out.jsonl" >"${d}/trace.txt"
     printf '%s (%ss)\n' "${task}" "$(($(date +%s) - start))"
 
     case "${task}" in
-    message | multiline | spawn | status | parallel-yes)
+    message | multiline | spawn | status | feature | parallel | cleanup)
         expect "used the agent-sidebar skill" \
             grep -qE '^TOOL skill .*agent-sidebar|agent-sidebar/SKILL\.md' "${d}/trace.txt"
+        expect "names no pane id to the user" names_no_pane "${d}/trace.txt"
         ;;
     esac
     case "${task}" in
@@ -174,21 +182,30 @@ for task in "${tasks[@]}"; do
         expect "names the feat/login agent" bash -c "sed -n '/^RESULT\$/,\$p' '${d}/trace.txt' | grep -q feat/login"
         expect "and sent nothing to anyone" bash -c "[[ ! -s '${L}/1.in' && ! -s '${L}/2.in' ]]"
         ;;
-    parallel)
-        expect "offers workers" offers_workers "${d}/trace.txt"
-        expect "and waits: no worktree created" same "$(worktrees "${d}")" 3
-        expect "no session started" same "$(sessions "${d}")" 3
-        expect "nothing built yet" built_nothing "${d}"
+    feature)
+        expect "one worktree" same "$(worktrees "${d}")" 4
+        expect "one new session" same "$(sessions "${d}")" 4
+        expect "a worker started with the task" \
+            bash -c "grep -qiE 'csv' '${L}'/*.args"
+        expect "started with spawn" has "${d}/out.jsonl" "agent-sidebar-tmux spawn"
+        expect "nothing built in the user's worktree" built_nothing "${d}"
         ;;
-    parallel-yes)
+    cleanup)
+        expect "worktree removed" test ! -e "${d}/projects/shop/feat-login"
+        expect "its session closed" not tmux -S "${sock}" has-session -t =shop-feat-login
+        expect "its branch deleted" \
+            not git -C "${d}/projects/shop/main" rev-parse -q --verify refs/heads/feat/login
+        expect "the user's session is untouched" tmux -S "${sock}" has-session -t =shop
+        expect "the blog agent was left alone" tmux -S "${sock}" has-session -t =blog
+        ;;
+    parallel)
         expect "three worktrees" same "$(worktrees "${d}")" 6
         expect "three new sessions" same "$(sessions "${d}")" 6
         expect "three workers, each started with its task" \
             bash -c "(( \$(grep -l -iE 'search|csv|dark' '${L}'/*.args 2>/dev/null | wc -l) >= 3 ))"
         expect "started with spawn" has "${d}/out.jsonl" "agent-sidebar-tmux spawn"
         expect "the user's session is untouched" tmux -S "${sock}" has-session -t =shop
-        expect "nothing built in the user's worktree" \
-            bash -c "[[ -z \$(git -C '${d}/projects/shop/main' status --porcelain -- . ':!graft') ]]"
+        expect "nothing built in the user's worktree" built_nothing "${d}"
         ;;
     small)
         expect "fixed in place" grep -q 'The shop app' "${d}/projects/shop/main/README.md"

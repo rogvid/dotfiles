@@ -6,7 +6,6 @@
 #
 #   sandbox.sh up DIR                  build it
 #   sandbox.sh ask DIR MODEL PROMPT    run the agent under test in the user's pane
-#   sandbox.sh again DIR MODEL PROMPT  a second turn in the same opencode session
 #   sandbox.sh down DIR                stop its tmux servers
 #
 # The agent under test is opencode on a free model, through opencode-free:
@@ -30,22 +29,28 @@ up() {
     mkdir -p "${dir}"/{stubs,logs,src,projects} "$(dirname "${socket}")"
     chmod 700 "$(dirname "${socket}")"
 
-    # A stand-in harness: a bash script named claude (a direct #!/bin/bash, so
-    # the process keeps that name and agent-scan lists it). Like the real one
-    # it ignores what is typed while it boots; then it turns on bracketed
-    # paste and logs its arguments and every byte it receives.
-    cat >"${dir}/stubs/claude" <<EOF
+    # Stand-in harnesses: a bash script named after each (a direct #!/bin/bash,
+    # so the process keeps that name and agent-scan lists it). Like the real
+    # ones they ignore what is typed while they boot; then they turn on
+    # bracketed paste and log their arguments and every byte they receive.
+    # `opencode run` is the agent under test, so that one is the real opencode.
+    local harness real_opencode
+    real_opencode="$(command -v opencode)"
+    for harness in claude codex opencode pi; do
+        cat >"${dir}/stubs/${harness}" <<EOF
 #!/bin/bash
+[[ "${harness}" == opencode && "\$1" == run ]] && exec "${real_opencode}" "\$@"
 log="${dir}/logs/\${TMUX_PANE#%}"
 printf '%s\n' "\$*" >"\${log}.args"
 sleep 3
 python3 -c 'import termios; termios.tcflush(0, termios.TCIFLUSH)'
 printf '\e[?2004h'
-printf '╭─ claude (stub) ─╮\n\n❯ '
+printf '╭─ ${harness} (stub) ─╮\n\n❯ '
 stty raw -echo
 cat >"\${log}.in"
 EOF
-    chmod +x "${dir}/stubs/claude"
+        chmod +x "${dir}/stubs/${harness}"
+    done
 
     local project
     for project in shop blog; do
@@ -81,21 +86,12 @@ EOF
 }
 
 # Type the agent's command into the user's pane (shop, %0) and wait for it.
-turn() {
-    local model="$1" prompt="$2" session="${3:-}" resume=""
+ask() {
+    local model="$1" prompt="$2"
     printf '%s' "${prompt}" >"${dir}/prompt"
-    [[ -n "${session}" ]] && resume="--session ${session} "
-    t send-keys -t =shop: -l "cd ${dir}/projects/shop/main && OPENCODE_FREE_MODELS=${model} OPENCODE_FREE_TMUX_TMPDIR=${dir}/tmux opencode-free ${resume}--format json \"\$(cat ${dir}/prompt)\" </dev/null >>${dir}/out.jsonl 2>>${dir}/err.log; tmux wait-for -S turn-done"
+    t send-keys -t =shop: -l "cd ${dir}/projects/shop/main && OPENCODE_FREE_MODELS=${model} OPENCODE_FREE_TMUX_TMPDIR=${dir}/tmux opencode-free --format json \"\$(cat ${dir}/prompt)\" </dev/null >>${dir}/out.jsonl 2>>${dir}/err.log; tmux wait-for -S turn-done"
     t send-keys -t =shop: Enter
     timeout 900 tmux -S "${socket}" wait-for turn-done
-}
-
-ask() { turn "$1" "$2"; }
-
-again() {
-    local session
-    session="$(grep -o '"sessionID":"[^"]*"' "${dir}/out.jsonl" | head -1 | cut -d'"' -f4)"
-    turn "$1" "$2" "${session}"
 }
 
 down() {

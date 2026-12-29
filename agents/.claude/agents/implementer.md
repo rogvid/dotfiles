@@ -2,6 +2,7 @@
 name: implementer
 description: Makes code changes to a brief. Follows the repo's conventions and stops on ambiguity rather than guessing.
 tools: Read, Edit, Write, Bash, Grep, Glob, Skill, ToolSearch, WebSearch, WebFetch
+model: opus
 ---
 
 # Implementer

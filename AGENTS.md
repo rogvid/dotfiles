@@ -20,7 +20,6 @@
 
 ### Shell Scripts (.sh, .bash, .zsh)
 - Use `#!/usr/bin/env bash` shebang with `set -euo pipefail`
-- Quote variables: `"${variable}"` not `$variable`
 - Use descriptive function names: `ensure_local_bin()`, `check_installed()`
 - Follow existing naming: lowercase with underscores
 
@@ -28,10 +27,3 @@
 - Use snake_case for variables and functions
 - Organize plugins in separate files under `lua/plugins/`
 - Use vim.api for autocmds, vim.keymap.set for keymaps
-- Comment with `--` for single line, block comments for complex logic
-
-### General
-- Maintain existing file structure and naming patterns
-- Use descriptive variable names, avoid abbreviations
-- Follow existing indentation (2 spaces for Lua, varies for shell)
-- No trailing whitespace, end files with newline

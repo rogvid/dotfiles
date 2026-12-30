@@ -10,8 +10,8 @@
 
 ## Reviews and Evals on Free Models
 - `mise run eval-agents` always runs on a free OpenCode model through `opencode-free`, so it costs no Claude usage.
-- Reviews run on Claude by default: subagents, `/code-review` and `claude -p`.
-- When a review fails on the personal account's usage limit (HTTP 429, "You've hit your session limit · resets <time>"), note the reset time and run reviews with `opencode-free "<prompt>"` until then, without retrying Claude first.
+- This repo is public, so the review before a merge runs on `opencode-free`, as the global instructions say. Other reviews run on Claude: subagents, `/code-review` and `claude -p`.
+- When a Claude review fails on the personal account's usage limit (HTTP 429, "You've hit your session limit · resets <time>"), note the reset time and run reviews with `opencode-free "<prompt>"` until then, without retrying Claude first.
 - `opencode-free` runs OpenCode's free models (big-pickle, then nemotron-3-ultra-free) in the current directory and keeps them off the user's tmux server.
 - Never call `opencode run` directly for this: reviewing models run tmux to test their ideas, and one typed into the calling pane.
 - Give it the brief a Claude reviewer would get, naming the diff or files to read.

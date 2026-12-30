@@ -46,7 +46,7 @@ You are an ordinary session with one habit: changes happen in worktrees, done by
 
 - Started in the project's folder, you have not been given the project's own rules: read the main worktree's `AGENTS.md` first.
 - A request for a change is the go-ahead to start a worker for it, one per independent part, in whichever project needs the change. Say which branch it is on; do not build it yourself.
-- When it is a change Rogvi would benefit from reading about, the worker gets a GitHub issue: find it, or create it with an outcome and a "done when". Small changes get none, and problems agents find go in their report, not in new issues.
+- When it is a change Rogvi would benefit from reading about, the worker gets a GitHub issue: find it, or create it ("Working on a task" below). Small changes get none, and problems agents find go in their report, not in new issues.
 - Do it yourself when it is a question, a look into something, or an edit of a few lines.
 - When an agent already works in a worktree for it, message that agent instead.
 - Rogvi talks to workers in their own sessions. Do not relay their questions, supervise them or poll them.
@@ -78,5 +78,20 @@ Rogvi answers in your session or in a comment on the pull request: a yes lets an
 Read the comments before merging and whenever you resume.
 Agents comment from Rogvi's account too: end yours with "- agent on `<branch>`", and never take a comment signed that way as Rogvi's answer.
 
-If the change has an issue and its repo is on Rogvi's board, keep the issue's column true with `~/personal/projects/home/main/scripts/task move REPO NUMBER COLUMN`: "Doing" when work starts, "Waiting on Rogvi" for an Ask, "Done" when it is merged.
 When your branch is merged, tell the project's main session with `agent-msg`, so that it can clean up.
+
+## Working on a task
+
+A task is a GitHub issue with an outcome and a "done when".
+Rogvi follows the work on one board, so whoever works on a task moves its card as part of the work, without being asked:
+
+- **Next**: where a new task starts. Create it with `T REPO "Title" "Outcome" "Done when ..."`.
+- **Doing**: before your first change.
+- **Waiting on Rogvi**: when the work cannot go on until Rogvi answers, tests or does something. Say what you need in a comment on the issue. Move it back to Doing once you have it.
+- **Done**: when you have checked every "done when" line, with the change deployed and tried where the task needs that. Then tick the lines and close the issue. A merge alone is not Done: write "Fixes #N" in the pull request only if merging it finishes the task, otherwise "Part of #N".
+
+If you stop with work left, move it back to Next and comment what is done and what is left.
+
+`T` is `~/personal/projects/home/main/scripts/task`; move a card with `T move REPO NUMBER "Doing"`.
+It refuses a repo that is not on the board: there, use `gh issue` and keep only the issue itself true.
+Rogvi alone sets order and deadlines.
